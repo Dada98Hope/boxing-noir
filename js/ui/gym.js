@@ -7,6 +7,7 @@ import {
 import { ME, TITLES, ageOf, byId, expected, fullName, ranking, recordText } from '../career/world.js';
 import { POWER_NOTE, divisionOf } from '../data/divisions.js';
 import { NATIONS } from '../data/nations.js';
+import { filmHtml, openFighter, openGoats, openHistory } from './books.js';
 import { $, ICON, brief, cash, esc, faceBox, flag, plural, ringName, toast } from './dom.js';
 import { closeSheet, openSheet, refreshSheet } from './sheet.js';
 import { sfx } from './sfx.js';
@@ -37,7 +38,7 @@ function draw() {
       <div class="money"><b class="tabular">${brief(c().money)}</b><span>${c().pro || wages(c()) ? `−${cash(wages(c()) + (c().pro ? LIVING : 0))}/wk` : 'Money'}</span></div></header>
     ${belts.length ? `<div class="belts">${belts.map(b => `<span class="belt">${TITLES[b]} champion</span>`).join('')}</div>` : ''}
     ${c().retired ? retiredBox() : `${mainBox()}${weekBox()}`}
-    <nav class="nav">${[['ranks', ICON.stats, 'Rankings'], ['record', ICON.trophy, 'Record'], ['team', ICON.people, 'Team'], ['settings', ICON.settings, 'More']].map(([d, i, n]) => `<button class="btn" data-do="${d}">${i}${n}</button>`).join('')}</nav>
+    <nav class="nav">${[['ranks', ICON.stats, 'Rankings'], ['goats', ICON.crown, 'GOATs'], ['history', ICON.book, 'History'], ['record', ICON.trophy, 'Record'], ['team', ICON.people, 'Team'], ['settings', ICON.settings, 'More']].map(([d, i, n]) => `<button class="btn" data-do="${d}">${i}${n}</button>`).join('')}</nav>
     ${c().world.news.length ? `<p class="news-line">${esc(c().world.news[0].text)}</p>` : ''}
   </div>`;
   $('gym').querySelector('.scroll').scrollTop = top;
@@ -94,7 +95,7 @@ function retiredBox() {
   return `<section class="card-box gold"><h3><b>${reigns.some(r => r.title === 'world') ? 'A world champion' : reigns.length ? 'A champion' : 'A good career'}</b></h3>
     <div class="facts"><div><b>${recordText(me)}</b><span>Record</span></div><div><b>${best ? `#${best}` : '–'}</b><span>Best ranking</span></div><div><b>${brief(earned)}</b><span>Earned</span></div>
     <div><b>${count('world')}</b><span>World titles</span></div><div><b>${reigns.reduce((s, r) => s + r.defences, 0)}</b><span>Defences</span></div><div><b>${medals.length}</b><span>Medals</span></div></div>
-    <button class="btn primary" data-do="again">Start a new career</button></section>`;
+    <button class="btn" data-do="goats">Your place among the greatest</button><button class="btn primary" data-do="again">Start a new career</button></section>`;
 }
 
 /* ----------------------------------------------------------------- actions */
@@ -109,7 +110,7 @@ const ACT = {
     on: { yes: () => { const bonus = turnPro(c()); app.save(); closeSheet(); sfx.bell(3); toast(`Professional. Signing bonus ${cash(bonus)}`); draw(); } }
   }),
   walk: () => { openBout(c()); app.save(); go.fight(true); },
-  ranks: openRanks, record: openRecord, team: openTeam, settings: openMore,
+  goats: openGoats, history: openHistory, ranks: openRanks, record: openRecord, team: openTeam, settings: openMore,
   again: () => { app.erase(); go.start(); }
 };
 for (const id of ['road', 'spar', 'film', 'rest', 'work']) ACT[id] = () => {
@@ -130,12 +131,6 @@ export function bindGym() {
 
 /* ------------------------------------------------------------------ sheets */
 
-const filmHtml = (f, level) => {
-  const got = scoutReport(f, level);
-  return `<div class="film stack">${got.map(x => `<div><b>${x.title}</b>${x.text ? `<p>${esc(x.text)}</p>` : `<div class="facts">${x.stats.map(([k, v]) => `<div><b class="tabular">${v}</b><span>${k}</span></div>`).join('')}</div>`}</div>`).join('')}</div>
-    ${level < 4 ? `<p class="hint">${level ? 'Study more film to learn the rest.' : 'You know nothing about how he plays. Study film once the fight is signed.'}</p>` : ''}`;
-};
-
 function openOffer(i) {
   const o = c().offers[i], f = byId(c().world, o.foe), camp = foeCondition(f, o.short);
   const banned = c().banned > c().week + 0;
@@ -150,19 +145,6 @@ function openOffer(i) {
   });
 }
 
-export function openFighter(id) {
-  const f = byId(c().world, id);
-  if (!f) return toast('He has retired');
-  const met = c().history.filter(h => h.foe === id), belts = beltsOf(c(), id);
-  openSheet({
-    title: fullName(f),
-    render: () => `<div class="vs">${faceBox(f, c().week, 'm')}<div><b>${f.nick ? `“${esc(f.nick)}”` : esc(f.last)}</b><span>${flag(f.country)} ${esc(f.city)} · age ${ageOf(f, c().week)}</span><span>${recordText(f)}${f.ko ? `, ${f.ko} KO` : ''}</span></div></div>
-      ${belts.length ? `<div class="belts">${belts.map(b => `<span class="belt">${TITLES[b]} champion</span>`).join('')}</div>` : ''}
-      ${met.length ? `<div class="message">You’ve met ${met.length === 1 ? 'once' : `${met.length} times`}: ${met.map(h => ({ W: 'won', L: 'lost', D: 'drew' })[h.result]).join(', ')}</div>` : ''}
-      ${filmHtml(f, c().scouted[id] || 0)}`
-  });
-}
-
 function openRanks() {
   const all = ranking(c().world, c().pro ? c().me : null), at = all.indexOf(c().me);
   const champ = f => beltsOf(c(), f.id).map(b => `${TITLES[b]} champion`).join(', ');
@@ -172,7 +154,7 @@ function openRanks() {
     title: divisionOf(c().division).name,
     render: () => `<div>${show.map(([f, i], k) => (k && i > show[k - 1][1] + 1 ? '<p class="news-line">···</p>' : '') + row(f, i)).join('')}</div>
       <div class="group"><h3>News</h3><div class="list">${c().world.news.slice(0, 12).map(n => `<div>${esc(n.text)} <span class="muted">${dateText(n.week)}</span></div>`).join('') || '<div class="muted">Quiet so far.</div>'}</div></div>`,
-    on: { foe: v => openFighter(v) }
+    on: { foe: v => openFighter(v, openRanks) }
   });
 }
 
@@ -184,7 +166,7 @@ function openRecord() {
       ${reigns.length ? `<div class="group"><h3>Titles</h3><div class="list">${reigns.map(r => `<div>${TITLES[r.title]} champion, ${yearOf(r.from)}${r.to === null ? ' to today' : yearOf(r.to) !== yearOf(r.from) ? ` to ${yearOf(r.to)}` : ''} <span class="muted">${plural(r.defences, 'defence')}</span></div>`).join('')}</div></div>` : ''}
       ${medals.length ? `<div class="group"><h3>Medals</h3><div class="list">${medals.map(m => `<div>${{ gold: '🥇', silver: '🥈', bronze: '🥉' }[m.medal]} ${CUPS[m.cup].name}, ${yearOf(m.year * 52)}</div>`).join('')}</div></div>` : ''}
       <div class="group"><h3>Fights</h3><div>${history.map(h => `<button class="table-row" data-do="foe" data-v="${h.foe}"><b class="${h.result}">${h.result}</b><span>${flag(h.country)} ${esc(h.name)}<small>${h.event} · ${dateText(h.week)}</small></span><span>${h.method === 'KO' || h.method === 'Retired' ? `${h.method === 'KO' ? 'KO' : 'RTD'} ${h.round}` : h.totals.join('–')}</span></button>`).join('') || '<p class="hint">No fights yet.</p>'}</div></div>`,
-    on: { foe: v => openFighter(v) }
+    on: { foe: v => openFighter(v, openRecord) }
   });
 }
 
