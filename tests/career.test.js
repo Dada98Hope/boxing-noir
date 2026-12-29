@@ -85,12 +85,13 @@ test('the division keeps going for thirty years', () => {
   const c = make();
   for (let i = 0; i < 1600 && !c.retired; i++) { c.money = 1000; spendWeek(c, 'rest'); }
   assert.equal(c.retired, true);
-  assert.equal(c.world.list.filter(f => f.pro).length >= 70, true);
+  assert.equal(c.world.list.filter(f => f.pro).length >= 120, true);
   for (const k of ['nat', 'cont', 'world']) assert.ok(byId(c.world, c.world.champs[k]), k);
   assert.equal(new Set(c.world.list.map(f => f.id)).size, c.world.list.length);
   const top = ranking(c.world);
   assert.ok(top[0].pts > 1650 && top[0].pts < 2700, `top is ${top[0].pts}`);
-  assert.ok(JSON.stringify(c).length < 200000, 'fits in browser storage');
+  assert.ok(JSON.stringify({ ...c, world: { ...c.world, past: 0 } }).length < 200000, 'saved after every action, so it stays small');
+  assert.ok(JSON.stringify(c.world.past).length < 1400000, 'the past fits in browser storage');
 });
 
 test('staff cost wages and leave when you are broke', () => {
@@ -128,4 +129,19 @@ test('title shots need a run of wins', () => {
   assert.equal(shots('WLWWW'), 0);
   assert.ok(shots('WWL') > 0);
   assert.equal(winStreak(c), 2);
+});
+
+test('nobody on the offer list is gone, and every title offered is really there', () => {
+  const c = make();
+  while (!c.retired && c.week < 1100) {
+    c.money = 1000;
+    if (canTurnPro(c)) turnPro(c);
+    if (c.pro) { c.me.pts = 1700; c.me.w = 9; c.history = [1, 2, 3].map(() => ({ result: 'W', pro: true, foe: 'x' })); refreshOffers(c); }
+    spendWeek(c, 'rest');
+    for (const o of c.offers) {
+      const f = byId(c.world, o.foe);
+      assert.ok(f && f.pro === c.pro);
+      for (const t of o.titles) assert.equal(c.world.champs[t], o.foe);
+    }
+  }
 });

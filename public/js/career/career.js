@@ -3,7 +3,7 @@
 import { divisionOf } from '../data/divisions.js';
 import { NATIONS } from '../data/nations.js';
 import { createBout } from '../engine/bout.js';
-import { ME, TITLES, YEAR, ageOf, byId, createWorld, eligible, expected, fullName, news, ranking, traitFor, worldWeek } from './world.js';
+import { ME, TITLES, YEAR, ageOf, byId, createWorld, crown, eligible, expected, fullName, idOf, logFight, news, openReign, ranking, roundsFor, seqOf, traitFor, vacate, worldWeek } from './world.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const pick = (a, r) => a[Math.floor(r() * a.length)];
@@ -45,7 +45,7 @@ export function createCareer({ first, last, nick, country, division, look, rando
     staff: { cutman: 0, coach: 0, scout: 0 }, scouted: {}, met: {}, banned: 0,
     tend: { hands: 0, vpip: 0, pfr: 0, aggActs: 0, callActs: 0 },
     offers: [], fight: null, cup: null, medals: [], history: [], reigns: [], best: 0,
-    world: createWorld({ country, random }), bout: null
+    world: createWorld({ country, division, random }), bout: null
   };
   refreshOffers(c, random);
   return c;
@@ -55,7 +55,7 @@ export function createCareer({ first, last, nick, country, division, look, rando
 
 export const age = c => ageOf(c.me, c.week);
 export const yearOf = week => FIRST_YEAR + Math.floor(week / YEAR);
-export const weekOf = week => (week % YEAR) + 1;
+export const weekOf = week => ((week % YEAR) + YEAR) % YEAR + 1;
 export const dateText = week => `Week ${weekOf(week)}, ${yearOf(week)}`;
 export const canTurnPro = c => !c.pro && !c.retired && !c.fight && age(c) >= PRO_AGE;
 export const rankOf = c => (c.pro ? ranking(c.world, c.me).indexOf(c.me) + 1 : 0);
@@ -87,13 +87,10 @@ export function purseFor(c, foe, title = null) {
   return nice(700 * Math.exp((level - 1000) / 165) * divisionOf(c.division).pay * (title ? TITLE_PAY[title] : 1));
 }
 
-export const roundsFor = pts => (pts < 1090 ? 4 : pts < 1230 ? 6 : pts < 1430 ? 8 : 10);
-const HALLS = ['Working Men’s Club', 'Leisure Centre', 'Town Hall', 'Old Market Hall', 'Sports Hall'];
-const ARENAS = [[1150, ['Civic Hall', 'Casino Ballroom', 'Railway Hall']], [1450, ['City Arena', 'Ice Stadium', 'Grand Casino']], [1800, ['National Arena', 'Harbour Dome']], [9999, ['the National Stadium', 'the Garden', 'the Desert Dome']]];
 function venue(c, foe, r) {
-  if (!c.pro) return `${NATIONS[c.me.country].cities[Math.floor(r() * NATIONS[c.me.country].cities.length)]}, ${pick(HALLS, r)}`;
-  const country = r() < 0.7 ? c.me.country : foe.country;
-  return `${pick(NATIONS[country].cities, r)}, ${pick(ARENAS.find(a => Math.max(c.me.pts, foe.pts) < a[0])[1], r)}`;
+  const level = Math.max(c.me.pts, foe.pts);
+  const nation = NATIONS[c.pro && r() > 0.7 ? foe.country : c.me.country];
+  return `${pick(nation.cities, r)}, ${pick(nation.venues[!c.pro || level < 1100 ? 0 : level < 1450 ? 1 : level < 1800 ? 2 : 3], r)}`;
 }
 
 /** Someone near `target` points who you haven't just fought. */
@@ -155,6 +152,12 @@ export function refreshOffers(c, random = Math.random) {
   shot('world', rank <= 6 && streak >= SHOT_STREAK.world && r() < (rank <= 2 ? 0.9 : 0.5))
     || shot('cont', c.me.pts >= 1480 && streak >= SHOT_STREAK.cont && !mine.includes('world') && r() < 0.6)
     || shot('nat', c.me.pts >= 1280 && streak >= SHOT_STREAK.nat && c.me.w >= 6 && !mine.length && r() < 0.6);
+}
+
+/** Whether an offer still holds: he is still around, and somebody in it has the belt. */
+function stands(c, { foe, titles }) {
+  const f = byId(c.world, foe);
+  return !!f && f.pro === c.pro && titles.every(t => [foe, ME].includes(c.world.champs[t]));
 }
 
 /** Championships you could enter in the coming weeks, and why not if you can't. */
@@ -241,7 +244,9 @@ function passWeek(c, random, out = []) {
   c.week++;
   worldWeek(c.world, { week: c.week, country: c.me.country, busy: c.fight?.foe, random });
   if (age(c) >= LAST_AGE && !c.fight) return retire(c);
-  if (!c.fight && c.week >= c.offersUntil) refreshOffers(c, random);
+  // The phone rings off: he retired, turned professional or lost the belt you were offered.
+  c.offers = c.offers.filter(o => stands(c, o));
+  if (!c.fight && (c.week >= c.offersUntil || !c.offers.length)) refreshOffers(c, random);
 }
 
 export function hire(c, k, level) {
@@ -274,7 +279,7 @@ export function retire(c) {
 }
 
 function dropBelt(c, title) {
-  c.world.champs[title] = null;
+  vacate(c.world, title, c.week);
   const reign = c.reigns.findLast(x => x.title === title && x.to === null);
   if (reign) reign.to = c.week;
 }
@@ -312,22 +317,32 @@ export function closeBout(c, random = Math.random) {
   c.money += fight.purse;
   c.earned += fight.purse;
 
+  if (c.pro) {
+    const [a, b] = result === 'L' ? [f.id, ME] : [ME, f.id], title = fight.titles[0] || null, champ = c.world.champs[title];
+    logFight(c.world, { week: c.week, a, b, method: o.method, round: o.round, rounds: t.rounds, title, held: !title || !champ ? 0 : champ === a ? 1 : 2 });
+  }
+
   // A draw leaves the belt where it was.
   for (const title of fight.titles) {
     const mine = c.world.champs[title] === ME;
     if (result === 'W' && !mine) {
-      c.world.champs[title] = ME;
+      crown(c.world, title, ME, c.week);
       c.reigns.push({ title, from: c.week, to: null, defences: 0 });
       out.won.push(title);
       news(c.world, c.week, `${fullName(c.me)} is the new ${TITLES[title].toLowerCase()} champion!`);
     } else if (result === 'L' && mine) {
       dropBelt(c, title);
-      c.world.champs[title] = f.id;
+      crown(c.world, title, f.id, c.week);
       out.lost.push(title);
       news(c.world, c.week, `${fullName(f)} takes the ${TITLES[title].toLowerCase()} title from ${fullName(c.me)}.`);
     } else if (mine) {
       const reign = c.reigns.findLast(x => x.title === title && x.to === null);
       if (reign) reign.defences++;
+      const kept = openReign(c.world, title);
+      if (kept) kept.def++;
+    } else {
+      const kept = openReign(c.world, title); // he beat you, or drew, and keeps it
+      if (kept) kept.def++;
     }
   }
 
@@ -396,4 +411,38 @@ export function gamePlan(tr) {
   if (tr.iq > 0.82) p.push('He adjusts to you. Change your rhythm.');
   if (!p.length) p.push('No glaring hole. Play your own fight and win the small exchanges.');
   return p.slice(0, 3);
+}
+
+/* ------------------------------------------------------------- older careers */
+
+/**
+ * Careers from before the world had a past get one now. It is lived by other men and
+ * ends where yours begins; the fighters you know keep the records you know them by.
+ */
+export function upgrade(c, random = Math.random) {
+  const w = c.world;
+  if (w.past) return c;
+  const old = createWorld({ country: c.me.country, division: c.division, random }), shift = 1e6;
+  const move = seq => (seq ? seq + shift : 0), moveId = id => idOf(move(seqOf(id)));
+  for (const f of old.list.filter(x => x.pro)) old.past.people.push({ ...f, end: 0, best: f.best || 0 });
+  w.past = {
+    from: old.past.from, gap: c.week,
+    people: old.past.people.map(({ id, first, last, nick, country, city, style, temper, born, best, end, am }) => ({ id: moveId(id), first, last, nick, country, city, style, temper, born, best, end, am })),
+    fights: old.past.fights.map((n, i) => (i % 4 === 1 || i % 4 === 2 ? move(n) : n)),
+    reigns: old.past.reigns.map(r => ({ ...r, id: moveId(r.id), to: r.to ?? 0 }))
+  };
+  w.ko = old.ko;
+  // Your own fights are known one by one. What the others did before today is only a total.
+  const mine = {};
+  for (const h of [...c.history].reverse()) if (h.pro) {
+    const won = h.result !== 'L', foe = byId(w, h.foe), t = (mine[h.foe] ||= { w: 0, l: 0, d: 0, ko: 0 });
+    if (!foe && !w.past.people.some(p => p.id === h.foe)) w.past.people.push({ id: h.foe, first: '', last: h.name, nick: '', country: h.country, born: h.week - 30 * YEAR, best: 0, end: h.week });
+    logFight(w, { week: h.week, a: won ? ME : h.foe, b: won ? h.foe : ME, method: h.method, round: h.round, rounds: h.rounds, title: h.titles?.[0] || null });
+    if (h.result === 'L') { t.w++; if (h.method !== 'Decision') t.ko++; } else if (h.result === 'W') t.l++; else t.d++;
+  }
+  for (const f of w.list) if (f.pro) f.base = ['w', 'l', 'd', 'ko'].map(k => Math.max(0, f[k] - (mine[f.id]?.[k] || 0)));
+  for (const r of c.reigns) w.past.reigns.push({ t: r.title, id: ME, from: r.from, to: r.to, def: r.defences });
+  for (const [t, id] of Object.entries(w.champs)) if (id && id !== ME) w.past.reigns.push({ t, id, from: c.week, to: null, def: 0 });
+  w.past.reigns.sort((a, b) => a.from - b.from);
+  return c;
 }

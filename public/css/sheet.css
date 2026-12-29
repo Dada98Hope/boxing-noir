@@ -60,3 +60,6 @@ label.labelled .field { margin-top: 5px; }
 .pinned { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 8px var(--surface), 0 28px 0 8px var(--surface); }
 .quote { font-style: italic; color: var(--text-1); }
 .quote::before { content: "“"; } .quote::after { content: "”"; }
+.seg.tight button { font-size: 13px; min-width: 0; }
+.sheet-head.has-back { padding-left: 4px; justify-content: flex-start; }
+.sheet-head.has-back h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

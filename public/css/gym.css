@@ -69,3 +69,34 @@ select.field { appearance: none; -webkit-appearance: none; font: 500 16px var(--
 .staff { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
 .staff p { margin: 0; font-size: 13px; color: var(--text-2); }
 .staff .seg { grid-column: 1 / -1; margin-top: 6px; }
+
+.nav { grid-template-columns: repeat(3, 1fr); }
+.editor { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.editor summary { min-height: 48px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; cursor: pointer; list-style: none; }
+.editor summary::-webkit-details-marker { display: none; }
+#features { display: grid; grid-template-columns: 1fr 1fr; padding: 0 4px 8px; }
+.feature { display: flex; align-items: center; justify-content: space-between; min-height: 54px; }
+.feature span { text-align: center; font-size: 13.5px; font-weight: 700; line-height: 1.25; }
+.feature small { display: block; font-size: 12.5px; font-weight: 500; color: var(--text-2); }
+.editor[open] ~ .two { margin-top: 0; }
+#start .looks:has(~ .editor[open]) { position: sticky; top: calc(-14px - var(--safe-t)); z-index: 2; padding: 10px 0; background: var(--bg); }
+
+.table-row > span:last-child { text-align: right; }
+.table-row em { font-style: normal; color: var(--gold); }
+.table-row.you { padding: 6px 8px; }
+.table-row.year { grid-template-columns: 44px 1fr auto; }
+.podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.podium button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.podium .face { margin-bottom: 5px; --size: 76px; }
+.podium button:first-child .face { border-color: var(--gold); }
+.podium b { max-width: 100%; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.podium span { font-size: 13px; color: var(--text-2); }
+.sums { display: grid; grid-template-columns: 1fr auto minmax(46px, auto); font-size: 14px; }
+.sums > * { padding: 7px 0 7px 14px; border-bottom: 1px solid var(--border); }
+.sums > :nth-child(3n+2) { color: var(--text-2); }
+.sums b { text-align: right; }
+.sums > :nth-child(3n+1), .sums.two-col > span { padding-left: 0; }
+.sums.two-col > b { padding-left: 14px; }
+.table-row { padding: 6px 0; line-height: 1.3; }
+.sums.two-col { grid-template-columns: 1fr auto; }
+.sums.two-col > * { color: var(--text-1); }
