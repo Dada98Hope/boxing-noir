@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCareer, spendWeek, sign, isFightWeek, openBout, closeBout, canTurnPro, turnPro, age, cupsAhead, enterCup, canDo, rankOf, beltsOf, hire, scoutReport, refreshOffers, retire, wages, winStreak } from '../public/js/career/career.js';
+import { byId, ranking, ME } from '../public/js/career/world.js';
+
+const make = () => createCareer({ first: 'Jan', last: 'Novak', nick: 'Test', country: 'CZ', division: 'welter', look: {} });
+/** Decide a bout without playing it. */
+const finish = (c, winner, method = 'Decision') => {
+  const t = openBout(c);
+  t.outcome = { winner, method, round: method === 'KO' ? 1 : t.rounds, hand: 1, totals: [30, 27] };
+  return closeBout(c);
+};
+const camp = c => { let i = 0; while (!isFightWeek(c)) spendWeek(c, ['road', 'spar', 'rest'][i++ % 3]); };
+
+test('you start at 16 as an amateur with fights on offer', () => {
+  const c = make();
+  assert.equal(age(c), 16);
+  assert.equal(c.pro, false);
+  assert.equal(c.offers.length, 3);
+  assert.ok(c.offers.every(o => o.rounds === 3 && o.weeks >= 1 && byId(c.world, o.foe)));
+});
+
+test('one action takes one week, and fight week only allows the fight', () => {
+  const c = make();
+  sign(c, { ...c.offers[2], weeks: 3 });
+  camp(c);
+  assert.equal(c.week, 3);
+  assert.equal(canDo(c, 'road'), false);
+  assert.deepEqual(spendWeek(c, 'road'), []);
+  assert.equal(c.week, 3);
+  finish(c, 0);
+  assert.equal(c.week, 4);
+  assert.equal(c.me.w, 1);
+  assert.equal(c.fight, null);
+});
+
+test('a knockout loss keeps you out for a while', () => {
+  const c = make();
+  sign(c, { ...c.offers[0], weeks: 1 });
+  camp(c);
+  finish(c, 1, 'KO');
+  assert.equal(sign(c, c.offers[0]), false);
+  assert.equal(canDo(c, 'spar'), false);
+  for (let i = 0; i < 4; i++) spendWeek(c, 'rest');
+  assert.equal(sign(c, c.offers[0]), true);
+});
+
+test('championships: win three bouts for gold, and it opens the next one', () => {
+  const c = make();
+  c.me.w = 3;
+  while (!cupsAhead(c).some(k => k.id === 'region')) spendWeek(c, 'road');
+  assert.ok(enterCup(c, 'region'));
+  for (let i = 0; i < 3; i++) { camp(c); finish(c, 0); }
+  assert.deepEqual(c.medals.map(m => m.medal), ['gold']);
+  while (!cupsAhead(c).some(k => k.id === 'nation')) spendWeek(c, 'road');
+  assert.equal(cupsAhead(c).find(k => k.id === 'nation').open, true);
+});
+
+test('professional from 18, all the way to a world title and back', () => {
+  const c = make();
+  assert.equal(canTurnPro(c), false);
+  while (age(c) < 18) spendWeek(c, 'work');
+  assert.ok(turnPro(c) >= 1000);
+  assert.ok(c.offers.every(o => o.purse > 0 && o.rounds >= 4));
+  let fights = 0;
+  while (!beltsOf(c).includes('world') && fights++ < 80) {
+    const o = c.offers.find(x => x.titles.length) || c.offers.at(-1);
+    sign(c, o);
+    camp(c);
+    finish(c, 0);
+  }
+  assert.ok(beltsOf(c).includes('world'), 'winning everything leads to the world title');
+  assert.ok(fights >= 14 && fights <= 45, `took ${fights} fights`);
+  assert.ok(c.earned > 100000);
+  while (!c.offers.some(o => o.titles.includes('world'))) refreshOffers(c);
+  sign(c, c.offers.find(o => o.titles.includes('world')));
+  const foe = c.fight.foe;
+  camp(c);
+  assert.deepEqual(finish(c, 1).lost, ['world']);
+  assert.equal(c.world.champs.world, foe);
+  assert.notEqual(c.reigns.find(r => r.title === 'world').to, null);
+});
+
+test('the division keeps going for thirty years', () => {
+  const c = make();
+  for (let i = 0; i < 1600 && !c.retired; i++) { c.money = 1000; spendWeek(c, 'rest'); }
+  assert.equal(c.retired, true);
+  assert.equal(c.world.list.filter(f => f.pro).length >= 70, true);
+  for (const k of ['nat', 'cont', 'world']) assert.ok(byId(c.world, c.world.champs[k]), k);
+  assert.equal(new Set(c.world.list.map(f => f.id)).size, c.world.list.length);
+  const top = ranking(c.world);
+  assert.ok(top[0].pts > 1650 && top[0].pts < 2700, `top is ${top[0].pts}`);
+  assert.ok(JSON.stringify(c).length < 200000, 'fits in browser storage');
+});
+
+test('staff cost wages and leave when you are broke', () => {
+  const c = make();
+  assert.equal(hire(c, 'cutman', 2), false);
+  c.money = 300;
+  assert.equal(hire(c, 'cutman', 1), true);
+  assert.equal(wages(c), 60);
+  c.money = 10;
+  spendWeek(c, 'rest');
+  assert.equal(c.staff.cutman, 0);
+});
+
+test('film reveals more with every session', () => {
+  const c = make(), f = byId(c.world, c.offers[0].foe);
+  for (let i = 0; i <= 4; i++) assert.equal(scoutReport(f, i).length, i);
+  assert.equal(rankOf(c), 0);
+  retire(c);
+  assert.equal(c.retired, true);
+  assert.ok(!Object.values(c.world.champs).includes(ME));
+});
+
+test('title shots need a run of wins', () => {
+  const c = make();
+  while (age(c) < 18) spendWeek(c, 'work');
+  turnPro(c);
+  c.me.pts = 1450; c.me.w = 10;
+  const shots = results => {
+    c.history = [...results].map(result => ({ result, pro: true, foe: 'x' }));
+    let n = 0;
+    for (let i = 0; i < 60; i++) { refreshOffers(c); n += c.offers.some(o => o.titles.length); }
+    return n;
+  };
+  assert.equal(shots('LWWWW'), 0);
+  assert.equal(shots('WLWWW'), 0);
+  assert.ok(shots('WWL') > 0);
+  assert.equal(winStreak(c), 2);
+});

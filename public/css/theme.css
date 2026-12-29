@@ -1,0 +1,30 @@
+/* Poker Noir's black, with a red corner and a blue one. */
+:root {
+  --bg: #07080A;
+  --bg-grad: radial-gradient(ellipse at 50% 0%, #1A1B21 0%, #07080A 60%);
+  --surface: #121418;
+  --surface-2: #1A1D24;
+  --border: #2A2D35;
+  --border-strong: rgba(255, 255, 255, 0.24);
+  --border-w: 1px;
+  --radius-card: 7px;
+  --text-1: #F7F7F8;
+  --text-2: #A3A8B3;
+  --text-3: #868C99;
+  --accent: #FFFFFF;
+  --accent-ink: #07080A;
+  --pot-text: #FFFFFF;
+  --red: #E5433F;
+  --blue: #4A84F0;
+  --gold: #E9BE5A;
+  --rank-lo: #6F7686; --rank-mid: #B4BAC6; --rank-hi: #FFFFFF;
+  --card-bg: #F7F7F8;
+  --card-border: #D4D8E0;
+  --card-back-bg: linear-gradient(145deg, #252831 0%, #14161C 100%);
+  --card-back-border: #CFD3DC;
+  --seat-bg: #0A0B0E;
+  --font-main: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  --suit-s: #111318; --suit-c: #111318; --suit-h: #D11F2E; --suit-d: #D11F2E;
+  --anim-scale: 1;
+}
+[data-deck="4color"] { --suit-d: #1D6FE2; --suit-c: #158A43; }

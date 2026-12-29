@@ -1,0 +1,1 @@
+{ "name": "Poke-Box-Er", "short_name": "Poke-Box-Er", "start_url": "./", "display": "standalone", "orientation": "portrait", "background_color": "#07080A", "theme_color": "#07080A", "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }

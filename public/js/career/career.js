@@ -1,0 +1,399 @@
+// Your career, one action a week. No DOM and no storage here: a career is a plain
+// object, these functions change it, and the UI saves it afterwards.
+import { divisionOf } from '../data/divisions.js';
+import { NATIONS } from '../data/nations.js';
+import { createBout } from '../engine/bout.js';
+import { ME, TITLES, YEAR, ageOf, byId, createWorld, eligible, expected, fullName, news, ranking, traitFor, worldWeek } from './world.js';
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const pick = (a, r) => a[Math.floor(r() * a.length)];
+
+export const START_AGE = 16, PRO_AGE = 18, LAST_AGE = 45;
+export const FIRST_YEAR = 2027;
+export const JOB_PAY = 260, LIVING = 120;
+
+/** Amateur championships, the same weeks every year. You need to win three bouts, a week apart. */
+export const CUPS = {
+  region: { name: 'Regional Championships', week: 14, boost: 0, need: 'Win 3 amateur bouts first', bonus: 500 },
+  nation: { name: 'National Championships', week: 28, boost: 40, need: 'Needs a medal at this year’s Regionals', bonus: 2500 },
+  world: { name: 'World Youth & Amateur Championships', week: 42, boost: 90, need: 'Needs a medal at this year’s Nationals', bonus: 12000 }
+};
+export const MEDALS = ['gold', 'silver', 'bronze'];
+const CUP_ROUNDS = ['Quarter-final', 'Semi-final', 'Final'];
+
+export const STAFF = {
+  cutman: { name: 'Cutman', what: n => `+${n} health at every rest between rounds`, wage: [0, 60, 350, 1800] },
+  coach: { name: 'Strength coach', what: n => `Roadwork and sparring work ${n * 20}% better`, wage: [0, 60, 300, 1500] },
+  scout: { name: 'Film analyst', what: n => `Every film session tells you ${n} more`, wage: [0, 50, 280] }
+};
+
+export const TRAINING = {
+  road: { name: 'Roadwork', gain: 'Stamina', why: 'Stamina decides how much health you get back between rounds.' },
+  spar: { name: 'Sparring', gain: 'Sharpness', why: 'Sharpness decides how much health you start the fight with.' },
+  film: { name: 'Study film', gain: 'Scouting', why: 'Learn how your opponent plays: style, temper, numbers, then how to beat him.' },
+  rest: { name: 'Rest', gain: 'Fatigue', why: 'Walk in tired and you start with less health.' },
+  work: { name: 'Work a job', gain: 'Money', why: 'Pays the bills until boxing does.' }
+};
+
+/* ----------------------------------------------------------------- creation */
+
+export function createCareer({ first, last, nick, country, division, look, random = Math.random }) {
+  const c = {
+    v: 1, id: globalThis.crypto.randomUUID(), week: 0, division, pro: false, retired: false,
+    me: { id: ME, first, last, nick, country, look, born: -START_AGE * YEAR, pro: false, pts: 1000, w: 0, l: 0, d: 0, ko: 0 },
+    amateur: null, money: 200, earned: 0, stamina: 30, sharp: 40, fatigue: 0,
+    staff: { cutman: 0, coach: 0, scout: 0 }, scouted: {}, met: {}, banned: 0,
+    tend: { hands: 0, vpip: 0, pfr: 0, aggActs: 0, callActs: 0 },
+    offers: [], fight: null, cup: null, medals: [], history: [], reigns: [], best: 0,
+    world: createWorld({ country, random }), bout: null
+  };
+  refreshOffers(c, random);
+  return c;
+}
+
+/* ------------------------------------------------------------------ queries */
+
+export const age = c => ageOf(c.me, c.week);
+export const yearOf = week => FIRST_YEAR + Math.floor(week / YEAR);
+export const weekOf = week => (week % YEAR) + 1;
+export const dateText = week => `Week ${weekOf(week)}, ${yearOf(week)}`;
+export const canTurnPro = c => !c.pro && !c.retired && !c.fight && age(c) >= PRO_AGE;
+export const rankOf = c => (c.pro ? ranking(c.world, c.me).indexOf(c.me) + 1 : 0);
+export const beltsOf = (c, id = ME) => Object.keys(TITLES).filter(k => c.world.champs[k] === id);
+export const topStamina = c => clamp(100 - Math.max(0, age(c) - 33) * 6, 40, 100);
+export const wages = c => Object.entries(STAFF).reduce((s, [k, v]) => s + v.wage[c.staff[k]], 0);
+export const foeOf = c => c.fight && byId(c.world, c.fight.foe);
+export const isFightWeek = c => !!c.fight && c.week >= c.fight.week;
+
+/** What your condition is worth on the night. */
+export function condition(c) {
+  const sharp = Math.round((c.sharp - 50) / 5), tired = Math.round(Math.max(0, c.fatigue - 40) / 3);
+  return { sharp, tired, health: 100 + sharp - tired, stamina: Math.floor(c.stamina / 20), cutman: c.staff.cutman, corner: Math.floor(c.stamina / 20) + c.staff.cutman };
+}
+
+/** Opponents have camps too, better ones the higher you go. */
+export function foeCondition(f, short = false) {
+  const level = f.pro ? clamp((f.pts - 950) / 1050, 0, 1) : clamp((f.pts - 950) / 700, 0, 0.5);
+  return { health: Math.round(97 + level * 11) - (short ? 4 : 0), corner: Math.round(1 + level * 5) - (short ? 1 : 0), level };
+}
+
+/* ------------------------------------------------------------------- offers */
+
+const nice = n => { const unit = 10 ** Math.max(1, Math.floor(Math.log10(n)) - 1); return Math.round(n / unit) * unit; };
+const TITLE_PAY = { nat: 1.7, cont: 2.2, world: 4 };
+
+export function purseFor(c, foe, title = null) {
+  const level = (c.me.pts * 0.55 + foe.pts * 0.45);
+  return nice(700 * Math.exp((level - 1000) / 165) * divisionOf(c.division).pay * (title ? TITLE_PAY[title] : 1));
+}
+
+export const roundsFor = pts => (pts < 1090 ? 4 : pts < 1230 ? 6 : pts < 1430 ? 8 : 10);
+const HALLS = ['Working Men’s Club', 'Leisure Centre', 'Town Hall', 'Old Market Hall', 'Sports Hall'];
+const ARENAS = [[1150, ['Civic Hall', 'Casino Ballroom', 'Railway Hall']], [1450, ['City Arena', 'Ice Stadium', 'Grand Casino']], [1800, ['National Arena', 'Harbour Dome']], [9999, ['the National Stadium', 'the Garden', 'the Desert Dome']]];
+function venue(c, foe, r) {
+  if (!c.pro) return `${NATIONS[c.me.country].cities[Math.floor(r() * NATIONS[c.me.country].cities.length)]}, ${pick(HALLS, r)}`;
+  const country = r() < 0.7 ? c.me.country : foe.country;
+  return `${pick(NATIONS[country].cities, r)}, ${pick(ARENAS.find(a => Math.max(c.me.pts, foe.pts) < a[0])[1], r)}`;
+}
+
+/** Someone near `target` points who you haven't just fought. */
+function opponentNear(c, target, r, skip) {
+  const recent = new Set(c.history.slice(0, 3).map(h => h.foe));
+  const near = c.world.list.filter(f => f.pro === c.pro && !skip.has(f.id) && !recent.has(f.id) && (!c.pro || !Object.values(c.world.champs).includes(f.id)))
+    .sort((a, b) => Math.abs(a.pts - target) - Math.abs(b.pts - target)).slice(0, 5);
+  const f = pick(near, r);
+  skip.add(f.id);
+  return f;
+}
+
+/** Wins in a row it takes to be offered each belt. */
+export const SHOT_STREAK = { nat: 2, cont: 3, world: 3 };
+
+/** Professional wins since the last loss or draw. */
+export function winStreak(c) {
+  const pro = c.history.filter(h => h.pro), end = pro.findIndex(h => h.result !== 'W');
+  return end < 0 ? pro.length : end;
+}
+
+/** The phone rings: a new set of fights to choose from. Each is good for three weeks. */
+export function refreshOffers(c, random = Math.random) {
+  const r = random, skip = new Set(), offers = [];
+  c.offersUntil = c.week + 3;
+  c.offers = offers;
+  if (c.retired) return;
+  if (!c.pro) {
+    for (const [shift, weeks] of [[-45, 1 + Math.floor(r() * 2)], [10, 2 + Math.floor(r() * 3)], [70, 3 + Math.floor(r() * 3)]]) {
+      const foe = opponentNear(c, c.me.pts + shift, r, skip);
+      offers.push({ foe: foe.id, rounds: 3, weeks, purse: 0, venue: venue(c, foe, r), event: 'Amateur club show', titles: [] });
+    }
+    return;
+  }
+  const mine = beltsOf(c), rank = rankOf(c), rated = ranking(c.world, c.me);
+  for (const shift of [-90, 50, 190]) {
+    let foe = opponentNear(c, c.me.pts + shift, r, skip), titles = [];
+    if (mine.length && shift > -90) {
+      // Champions defend: against someone who has earned it.
+      const title = mine.at(-1);
+      const pool = rated.filter(f => f !== c.me && !skip.has(f.id) && eligible(f, title, c.me.country) && !beltsOf(c, f.id).length && f.id !== c.history[0]?.foe);
+      foe = pick(pool.slice(...(shift > 100 ? [0, 4] : [3, 12])), r) || foe;
+      skip.add(foe.id);
+      titles = [title];
+    }
+    const short = r() < 0.2, rounds = titles.length ? (titles[0] === 'nat' ? 10 : 12) : roundsFor(Math.max(c.me.pts, foe.pts - 80));
+    const weeks = short ? 1 + Math.floor(r() * 2) : Math.round(rounds / 2) + 1 + Math.floor(r() * 4);
+    offers.push({ foe: foe.id, rounds, weeks, short, purse: nice(purseFor(c, foe, titles[0]) * (short ? 1.6 : 1)), venue: venue(c, foe, r), event: titles.length ? `${TITLES[titles[0]]} title defence` : short ? 'Short notice' : 'Professional bout', titles });
+  }
+  // A shot at a belt, once you've earned a place in the queue: enough wins in a row, and the ranking to match.
+  const streak = winStreak(c);
+  const shot = (title, ok) => {
+    const champ = byId(c.world, c.world.champs[title]);
+    if (!ok || !champ || mine.includes(title) || skip.has(champ.id)) return false;
+    offers.unshift({ foe: champ.id, rounds: title === 'nat' ? 10 : 12, weeks: 7 + Math.floor(r() * 5), purse: purseFor(c, champ, title), venue: venue(c, champ, r), event: `${TITLES[title]} title fight`, titles: [title] });
+    offers.length = Math.min(offers.length, 4);
+    return true;
+  };
+  shot('world', rank <= 6 && streak >= SHOT_STREAK.world && r() < (rank <= 2 ? 0.9 : 0.5))
+    || shot('cont', c.me.pts >= 1480 && streak >= SHOT_STREAK.cont && !mine.includes('world') && r() < 0.6)
+    || shot('nat', c.me.pts >= 1280 && streak >= SHOT_STREAK.nat && c.me.w >= 6 && !mine.length && r() < 0.6);
+}
+
+/** Championships you could enter in the coming weeks, and why not if you can't. */
+export function cupsAhead(c) {
+  if (c.pro) return [];
+  const year = Math.floor(c.week / YEAR), now = c.week % YEAR;
+  const medal = id => c.medals.some(m => m.cup === id && m.year === year);
+  return Object.entries(CUPS).filter(([, k]) => k.week - now > 0 && k.week - now <= 10).map(([id, k]) => ({
+    id, ...k, weeks: k.week - now, open: id === 'region' ? c.me.w >= 3 : id === 'nation' ? medal('region') : medal('nation')
+  }));
+}
+
+export function sign(c, offer) {
+  if (c.fight || c.week < c.banned) return false;
+  c.fight = { ...offer, week: c.week + offer.weeks, signed: c.week };
+  c.offers = [];
+  return true;
+}
+
+export function enterCup(c, id, random = Math.random) {
+  const k = cupsAhead(c).find(x => x.id === id);
+  if (!k?.open || c.fight || c.week + k.weeks < c.banned) return false;
+  c.cup = { id, round: 0, met: [] };
+  cupBout(c, k.weeks, random);
+  c.offers = [];
+  return true;
+}
+
+function cupBout(c, weeks, random) {
+  const { id, round, met } = c.cup, k = CUPS[id];
+  // The draw gets harder: stronger field at bigger championships, stronger men in later rounds.
+  const foe = opponentNear(c, Math.max(1000, c.me.pts - 40) + k.boost + round * 45, random, new Set(met));
+  met.push(foe.id);
+  const city = pick(NATIONS[id === 'world' ? pick(Object.keys(NATIONS), random) : c.me.country].cities, random);
+  c.cup.city ||= city;
+  c.fight = { foe: foe.id, rounds: 3, weeks, week: c.week + weeks, signed: c.week, purse: 0, venue: c.cup.city, event: `${k.name}, ${CUP_ROUNDS[round].toLowerCase()}`, titles: [], cup: id };
+}
+
+/* -------------------------------------------------------------- week by week */
+
+export const canDo = (c, action) => {
+  if (c.retired || isFightWeek(c)) return false;
+  if (action === 'film') return !!c.fight && (c.scouted[c.fight.foe] || 0) < 4;
+  if (action === 'spar') return c.week >= c.banned;
+  return true;
+};
+
+/** One week, one action. Returns lines describing what came of it. */
+export function spendWeek(c, action, random = Math.random) {
+  if (!canDo(c, action)) return [];
+  const out = [], before = { stamina: c.stamina, sharp: c.sharp, fatigue: c.fatigue };
+  const better = 1 + c.staff.coach * 0.2;
+  // The fitter you are, the harder it is to improve; and tired men learn little.
+  const gain = (base, at, top) => Math.max(0, base * better * (1 - at / (top * 1.12)) * (c.fatigue > 70 ? 0.4 : c.fatigue > 45 ? 0.75 : 1) * (0.85 + random() * 0.3));
+  c.stamina -= 1.5;
+  c.sharp -= 2.5;
+  c.fatigue -= 6;
+  if (action === 'road') { c.stamina += gain(19, c.stamina, topStamina(c)); c.fatigue += 17; }
+  if (action === 'spar') { c.sharp += gain(23, c.sharp, 100); c.fatigue += 21; }
+  if (action === 'rest') c.fatigue -= 32;
+  if (action === 'work') { c.money += JOB_PAY; c.fatigue += 12; out.push(`Earned $${JOB_PAY}`); }
+  if (action === 'film') {
+    c.scouted[c.fight.foe] = Math.min(4, (c.scouted[c.fight.foe] || 0) + 1 + c.staff.scout);
+    out.push(`You know more about ${foeOf(c).last}`);
+  }
+  c.stamina = clamp(c.stamina, 0, topStamina(c));
+  c.sharp = clamp(c.sharp, 0, 100);
+  c.fatigue = clamp(c.fatigue, 0, 100);
+  for (const [k, name] of [['stamina', 'Stamina'], ['sharp', 'Sharpness'], ['fatigue', 'Fatigue']]) {
+    const d = Math.round(c[k]) - Math.round(before[k]);
+    if (d) out.push(`${name} ${d > 0 ? '+' : '−'}${Math.abs(d)}`);
+  }
+  passWeek(c, random, out);
+  return out;
+}
+
+function passWeek(c, random, out = []) {
+  c.money -= wages(c) + (c.pro ? LIVING : 0);
+  if (c.money < 0) {
+    // Nobody works for nothing.
+    for (const k of Object.keys(STAFF)) if (c.staff[k]) { c.staff[k] = 0; out.push(`Your ${STAFF[k].name.toLowerCase()} left: you couldn’t pay`); }
+    c.money = Math.max(c.money, -500);
+  }
+  c.week++;
+  worldWeek(c.world, { week: c.week, country: c.me.country, busy: c.fight?.foe, random });
+  if (age(c) >= LAST_AGE && !c.fight) return retire(c);
+  if (!c.fight && c.week >= c.offersUntil) refreshOffers(c, random);
+}
+
+export function hire(c, k, level) {
+  if (level < 0 || level >= STAFF[k].wage.length || (level > c.staff[k] && c.money < STAFF[k].wage[level] * 4)) return false;
+  c.staff[k] = level;
+  return true;
+}
+
+export function turnPro(c, random = Math.random) {
+  if (!canTurnPro(c)) return 0;
+  const worth = { gold: 3, silver: 2, bronze: 1 };
+  const bonus = c.medals.reduce((s, m) => s + CUPS[m.cup].bonus * worth[m.medal] / 3, 1000);
+  c.amateur = { w: c.me.w, l: c.me.l, d: 0, ko: c.me.ko };
+  // A good amateur career lets you skip the very first rungs.
+  c.me.pts = Math.round(1000 + clamp((c.me.pts - 1000) * 0.4, 0, 100) + Math.min(80, c.medals.length * 14));
+  Object.assign(c.me, { pro: true, w: 0, l: 0, d: 0, ko: 0 });
+  c.pro = true;
+  c.money += Math.round(bonus);
+  news(c.world, c.week, `${fullName(c.me)} turns professional.`);
+  refreshOffers(c, random);
+  return Math.round(bonus);
+}
+
+export function retire(c) {
+  c.retired = true;
+  c.offers = [];
+  c.fight = c.cup = c.bout = null;
+  for (const k of beltsOf(c)) dropBelt(c, k);
+  news(c.world, c.week, `${fullName(c.me)} retires at ${age(c)}.`);
+}
+
+function dropBelt(c, title) {
+  c.world.champs[title] = null;
+  const reign = c.reigns.findLast(x => x.title === title && x.to === null);
+  if (reign) reign.to = c.week;
+}
+
+/* -------------------------------------------------------------- fight night */
+
+/** Ring walk: turn both camps into a bout. */
+export function openBout(c, random = Math.random) {
+  const f = foeOf(c), mine = condition(c), his = foeCondition(f, c.fight.short || (c.fight.weeks <= 1 && !c.fight.cup));
+  const trait = traitFor(f);
+  // Better opponents have watched your fights before the first bell.
+  const studied = Math.round((c.met[f.id] || 0) + (c.pro ? his.level * trait.iq * 45 : 0));
+  c.bout = createBout({
+    fighters: [
+      { name: c.me.last, isHero: true, health: mine.health, corner: mine.corner },
+      { name: f.last, ref: f.id, trait, health: his.health, corner: his.corner, met: studied }
+    ],
+    rounds: c.fight.rounds, power: divisionOf(c.division).power, amateur: !c.pro, history: { ...c.tend }, random
+  });
+  return c.bout;
+}
+
+/** Book the result, hand over belts and medals, and go back to the gym. Returns the summary for the result screen. */
+export function closeBout(c, random = Math.random) {
+  const t = c.bout, f = foeOf(c), { fight } = c, o = t.outcome;
+  const result = o.winner === 0 ? 'W' : o.winner === 1 ? 'L' : 'D', ko = o.method === 'KO', stopped = ko || o.method === 'Retired';
+  const out = { result, method: o.method, round: o.round, rounds: t.rounds, totals: o.totals, purse: fight.purse, foe: fullName(f), foeId: f.id, won: [], lost: [], medal: null, next: null, ptsBefore: c.me.pts, rankBefore: rankOf(c) };
+
+  // Points, with a little extra for a stoppage.
+  const e = expected(c.me.pts, f.pts), got = result === 'W' ? 1 : result === 'D' ? 0.5 : 0;
+  const d = Math.round((c.pro ? 62 : 44) * (got - e) * (stopped && result === 'W' ? 1.2 : 1));
+  c.me.pts = Math.max(950, c.me.pts + d);
+  f.pts = Math.max(900, f.pts - Math.round(d * 0.5));
+  if (result === 'W') { c.me.w++; f.l++; if (stopped) c.me.ko++; } else if (result === 'L') { c.me.l++; f.w++; if (stopped) f.ko++; } else { c.me.d++; f.d++; }
+  c.money += fight.purse;
+  c.earned += fight.purse;
+
+  // A draw leaves the belt where it was.
+  for (const title of fight.titles) {
+    const mine = c.world.champs[title] === ME;
+    if (result === 'W' && !mine) {
+      c.world.champs[title] = ME;
+      c.reigns.push({ title, from: c.week, to: null, defences: 0 });
+      out.won.push(title);
+      news(c.world, c.week, `${fullName(c.me)} is the new ${TITLES[title].toLowerCase()} champion!`);
+    } else if (result === 'L' && mine) {
+      dropBelt(c, title);
+      c.world.champs[title] = f.id;
+      out.lost.push(title);
+      news(c.world, c.week, `${fullName(f)} takes the ${TITLES[title].toLowerCase()} title from ${fullName(c.me)}.`);
+    } else if (mine) {
+      const reign = c.reigns.findLast(x => x.title === title && x.to === null);
+      if (reign) reign.defences++;
+    }
+  }
+
+  c.history.unshift({ week: c.week, foe: f.id, name: fullName(f), country: f.country, result, method: o.method, round: o.round, rounds: t.rounds, totals: o.totals, event: fight.event, purse: fight.purse, pro: c.pro, titles: fight.titles });
+  for (const k of Object.keys(c.tend)) c.tend[k] += t.read[k];
+  c.met[f.id] = (c.met[f.id] || 0) + t.handNum;
+  c.fatigue = clamp(c.fatigue + 12 + t.round * 3, 0, 100);
+  c.sharp = clamp(c.sharp - 4, 0, 100);
+  if (result === 'L' && stopped) { c.banned = c.week + 5; out.banned = 4; }
+  c.fight = c.bout = null;
+
+  if (c.cup) {
+    const { id, round } = c.cup, year = Math.floor(c.week / YEAR);
+    if (result === 'W' && round < 2) {
+      c.cup.round++;
+      cupBout(c, 1, random);
+      out.next = CUP_ROUNDS[round + 1];
+      // A cup week leaves time to recover and nothing else.
+      c.fatigue = Math.max(0, c.fatigue - 24);
+    } else {
+      out.medal = result === 'W' ? 'gold' : round === 2 ? 'silver' : round === 1 ? 'bronze' : null;
+      if (out.medal) c.medals.push({ cup: id, year, medal: out.medal });
+      out.cup = CUPS[id].name;
+      c.cup = null;
+    }
+  }
+  passWeek(c, random);
+  if (!c.fight && !c.retired) refreshOffers(c, random);
+  out.pts = c.me.pts;
+  out.rank = rankOf(c);
+  if (c.pro) c.best = c.best ? Math.min(c.best, out.rank) : out.rank;
+  return out;
+}
+
+/* ----------------------------------------------------------------- scouting */
+
+const share = v => `${Math.round(v * 100)}%`;
+const TILT = { spew: 'throws wild when hurt', call: 'won’t back off when hurt', scared: 'goes into his shell when hurt' };
+
+/** What the film shows, one entry per level already watched. */
+export function scoutReport(f, level) {
+  const tr = traitFor(f), out = [];
+  if (level >= 1) out.push({ title: tr.name, text: tr.desc });
+  if (level >= 2) out.push({ title: 'Temper', text: `${tr.temper[0].toUpperCase()}${tr.temper.slice(1)}, and ${TILT[tr.onTilt]}. ${tr.tiltSens > 1 ? 'Easy to rattle.' : tr.tiltSens < 0.35 ? 'Almost impossible to rattle.' : 'Takes a few good shots to rattle.'}` });
+  if (level >= 3) out.push({ title: 'Numbers', stats: [['Tight', share(tr.tight)], ['Aggressive', share(tr.agg)], ['Bluffs', share(tr.bluff)], ['Calls', share(tr.call)], ['Traps', share(tr.slow)], ['Ring IQ', share(tr.iq)]] });
+  if (level >= 4) out.push({ title: 'How to beat him', text: gamePlan(tr).join(' ') });
+  return out;
+}
+
+export function gamePlan(tr) {
+  const p = [];
+  if (tr.quirk === 'cbet') p.push('He bets every flop after raising. Call once and he often gives up.');
+  if (tr.quirk === 'steal') p.push('He raises almost anything from the button. Raise him back.');
+  if (tr.quirk === 'limptrap') p.push('Careful when he just calls before the flop: it can be a big pair.');
+  if (tr.quirk === 'checkraise') p.push('His check is bait. Don’t bet thin into it.');
+  if (tr.quirk === 'river') p.push('Expect a bomb on the river. Decide on the turn if you can take it.');
+  if (tr.quirk === 'front') p.push('Get ahead early: he shrinks when he is losing.');
+  if (tr.quirk === 'scared') p.push('Big bets frighten him off almost anything.');
+  if (tr.quirk === 'defend') p.push('He never gives up his big blind. Raise it with real hands only.');
+  if (tr.call > 0.62) p.push('He won’t fold. Bet good hands big and never bluff.');
+  else if (tr.call < 0.38) p.push('He lets go under pressure. Bluff him.');
+  if (tr.bluff > 0.3) p.push('Plenty of his bets are air: call him down with a decent pair.');
+  else if (tr.bluff < 0.12) p.push('He almost never bluffs. When he bets big, get out of the way.');
+  if (tr.slow > 0.42) p.push('Beware when he goes quiet with action behind.');
+  if (tr.tight > 0.56) p.push('He waits for hands, so take the small pots.');
+  if (tr.iq > 0.82) p.push('He adjusts to you. Change your rhythm.');
+  if (!p.length) p.push('No glaring hole. Play your own fight and win the small exchanges.');
+  return p.slice(0, 3);
+}
