@@ -8,7 +8,7 @@ export const DECKS = [['2color', '2 colours'], ['mono', 'Mono'], ['4color', '4 c
 /** How a fight is fought. It's settled at the ring walk, so changing it never touches a fight under way. */
 export const FIGHTS = [['poker', 'Poker'], ['box', 'Boxing']];
 export const DEFAULTS = {
-  fight: 'poker',
+  fight: 'poker', hints: true,
   theme: 'noir', icon: 'spade', deckStyle: '2color', cardFace: 'classic', cardBack: 'theme', backTint: 'own', speed: 1,
   sound: true, ambience: true, chat: true, autoDeal: true, shotClock: false, handBar: true
 };

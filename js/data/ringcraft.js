@@ -45,10 +45,15 @@ const WHEN = {
 const DOES = { jab: 'he likes to jab', power: 'he loads up', body: 'he goes to the body', block: 'he covers up', slip: 'he slips', clinch: 'he grabs hold' };
 export const habitText = ([when, does]) => `${WHEN[when]} ${DOES[does]}.`;
 
-/** What he looks like he's about to do. A feint shows the wrong one. */
-export const TELLS = {
-  jab: ['His left hand twitches', 'He finds his range'], power: ['He loads up the right', 'He plants his feet'], body: ['He bends his knees', 'He looks at your ribs'],
-  block: ['His gloves come up', 'He tucks his chin in'], slip: ['He sways at the waist', 'He leans back, waiting'], clinch: ['He steps in close', 'His arms open up']
+/** What each move is for, what it beats and what beats it. */
+export const GUIDE = {
+  jab: { why: 'Quick and cheap', beats: ['slip', 'body'], loses: ['power', 'block'] },
+  power: { why: 'Hurts the most, tires you the most', beats: ['jab', 'body'], loses: ['slip'] },
+  body: { why: 'Also drains his stamina', beats: ['block', 'clinch'], loses: ['jab', 'power'] },
+  block: { why: 'Takes most of a power punch, and you catch your breath', beats: ['jab'], loses: ['body'] },
+  slip: { why: 'He misses and you hit back hard', beats: ['power'], loses: ['jab'] },
+  clinch: { why: 'A rest: smothers jabs and power punches', beats: [], loses: ['body'] }
 };
+
 /** What beats what, for the corner and the film room. */
 export const ANSWER = { jab: 'Block it', power: 'Slip it and counter', body: 'Beat him to it with the jab', block: 'Go to the body', slip: 'Jab him', clinch: 'Go to the body' };

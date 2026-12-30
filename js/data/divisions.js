@@ -17,7 +17,7 @@ export const POWER_NOTE = {
 };
 export const BOX_NOTE = {
   light: 'Quick hands, lighter punches. Fights often go to the cards.',
-  middle: 'Punches that add up. Over the long distance most fights end early.',
+  middle: 'Solid punches. About half the fights end early.',
   heavy: 'Big punches. Most fights end early.'
 };
 export const divisionOf = id => DIVISIONS.find(d => d.id === id);

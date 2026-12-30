@@ -5,7 +5,7 @@ import {
   SHOT_STREAK, movedOf, rankOf, retire, scoutReport, sign, spendWeek, turnPro, wages, yearOf
 } from '../career/career.js';
 import { statsOf } from '../career/legacy.js';
-import { ROPES, limitFor, restFor } from '../engine/bout.js';
+import { ROPES, careFor, limitFor, restFor } from '../engine/bout.js';
 import { CLINCHES, EXCHANGES } from '../engine/box.js';
 import { FIGHTS } from '../prefs.js';
 import { LAYOFF, ME, TITLES, ageOf, byId, championWord, expected, fullName, fullRecord, isUndisputed, isWorld, orgsIn, ranking, recordText, titleWords } from '../career/world.js';
@@ -14,6 +14,7 @@ import { NATIONS } from '../data/nations.js';
 import { filmHtml, openFighter, openGoats, openHistory, openGreats } from './books.js';
 import { openSaves } from './saves.js';
 import { $, ICON, belt, beltPics, beltRow, brief, cash, esc, faceBox, flag, moved, plural, ringName, toast } from './dom.js';
+import { guideHtml } from './boxing.js';
 import { openChangelog } from './changelog.js';
 import { openSettings } from './settings.js';
 import { closeSheet, openSheet, refreshSheet } from './sheet.js';
@@ -76,7 +77,7 @@ function oddsWord(f) {
 }
 
 const conditionFacts = () => {
-  const q = condition(c()), rest = restFor(c().fight.rounds);
+  const q = condition(c()), rest = restFor(c().fight.rounds).map(n => n + (app.cfg.fight === 'box' ? 0 : 1) * careFor(c().fight.rounds, divisionOf(c().division).power, !c().pro));
   return `<div class="facts"><div><b class="tabular ${q.health < 98 ? 'down' : ''}">${q.health}</b><span>Your health at the bell</span></div><div><b class="tabular">${rest[0] + q.corner}–${rest[1] + q.corner}</b><span>Back each rest</span></div><div><b>${c().scouted[c().fight.foe] || 0}/4</b><span>Scouted</span></div></div>`;
 };
 
@@ -197,26 +198,22 @@ function openTeam() {
 const POKER_RULES = `
   <div><b>Your chips are your health.</b> You start around 100, and it only goes down: lose a hand and you lose what you put in, win one and only he is hurt. Lose it all and you’re knocked out.</div>
   <div><b>Six hands make a round.</b> Whoever does more damage wins it 10–9.</div>
-  <div><b>One hand can only cost so much:</b> ${limitFor(12)} health in a twelve-round fight, up to ${limitFor(4)} in the shortest ones, where everyone throws harder. With less than that left, a single hand can finish you.</div>
+  <div><b>One hand can only cost so much:</b> ${limitFor(12)} health in a twelve-round fight, up to ${limitFor(4)} in the shortest ones, where everyone throws harder, and ${limitFor(3, true)} for amateurs. With less than that left, a single hand can finish you.</div>
   <div><b>Don’t back off all night.</b> Fold before the flop twice in a row and you’re on the ropes: it costs ${ROPES.slice(1).join(', then ')} extra health each time, until you play a hand. Your corner also gives you less back. The same goes for him.</div>
   <div><b>Lose 40 or more in one hand</b> and you go down, which costs another point if you lose the round.</div>
-  <div><b>Between rounds</b> each corner gives back ${restFor(4).join(' to ')} health in a short fight and ${restFor(12).join(' to ')} over twelve rounds, plus stamina and cutman, and more if you’re badly hurt. Never above what you started with.</div>
+  <div><b>Between rounds</b> each corner gives back ${restFor(4).join(' to ')} health in a short fight and ${restFor(12)[0] + careFor(12, 'light')} to ${restFor(12)[1] + careFor(12, 'middle')} over twelve rounds, plus stamina and cutman, and more if you’re badly hurt. Never above what you started with.</div>
   <div><b>After the last bell</b> the points decide. Level cards are a draw, except for amateurs.</div>
   <div><b>Heavier men hit harder:</b> bigger blinds, more knockouts.</div>`;
 const CAREER_RULES = `
   <div><b>Everyone rests after a fight.</b> Professionals are off for at least ${LAYOFF.bout} weeks, champions usually longer. Get stopped and it’s ${LAYOFF.stopped} or more, amateurs too, with no sparring for the first four. You can sign your next fight and train for it in the meantime.</div>
   <div><b>Title shots go to fighters on a run.</b> Win ${SHOT_STREAK.nat} in a row for a national shot, ${SHOT_STREAK.cont} for a continental or world one, and be ranked high enough.</div>
   <div><b>There are four world belts:</b> WBA, WBC, IBF and WBO. A champion puts up all he has every time, and can meet the other champions for theirs. Hold all four and you’re undisputed.</div>`;
-const BOX_RULES = `
-  <div><b>You both pick a move in secret,</b> and they land at the same moment. ${EXCHANGES} exchanges make a round.</div>
-  <div><b>Jab:</b> quick and cheap. It catches a man who slips, but not one who blocks.</div>
-  <div><b>Power:</b> hurts the most and costs the most stamina. If he slips it, you walk onto a counter.</div>
-  <div><b>Body:</b> goes under a block or a clinch and takes his stamina. A jab beats you to it.</div>
-  <div><b>Block:</b> takes the sting out of jabs and power punches, and you catch your breath.</div>
-  <div><b>Slip:</b> makes a power punch miss and hits back hard. A jab finds you.</div>
-  <div><b>Clinch:</b> smothers head punches and gives you the most stamina back. The referee allows ${CLINCHES} a round.</div>
-  <div><b>Watch your stamina,</b> the thin bar. Below half your punches get softer, and when it’s nearly gone you get hurt more too.</div>
-  <div><b>Watch him.</b> Sometimes you see what he’s about to do, more often if you’ve studied his film. It can be a feint. Everyone also has a habit that gives him away, and your corner may spot it.</div>
+const BOX_RULES = () => `
+  <div><b>You both pick a move in secret,</b> and they land at the same moment. Guess what he’ll do and pick the move that beats it. ${EXCHANGES} exchanges make a round.</div>
+  <div>${guideHtml()}</div>
+  <div><b>The referee allows</b> ${CLINCHES} clinches a round.</div>
+  <div><b>Watch your stamina,</b> the thin bar with its number. Below half your punches get softer, and when it’s nearly gone you get hurt more too.</div>
+  <div><b>Watch him.</b> A line in gold means he’s giving away what he’s about to do, more often if you’ve studied his film. It can be a feint. Everyone also has a habit that gives him away, and your corner may spot it.</div>
   <div><b>Whoever does more damage wins the round</b> 10–9. Each knockdown costs another point if you lose the round.</div>
   <div><b>With no health left you go down.</b> You may beat the count, but less likely each time. A big punch can also drop you early, and three knockdowns in a round end the fight.</div>
   <div><b>Between rounds</b> each corner gives back health and stamina, more if you trained your stamina. Your health never goes above what you started with.</div>
@@ -227,7 +224,7 @@ export function openRules(style) {
   let at = FIGHTS.some(f => f[0] === style) ? style : app.cfg.fight;
   openSheet({
     title: 'The rules',
-    render: () => `<div class="seg">${FIGHTS.map(([id, n]) => `<button data-do="how" data-v="${id}" aria-pressed="${at === id}">${n}</button>`).join('')}</div><div class="list">${at === 'box' ? BOX_RULES : POKER_RULES}${CAREER_RULES}</div>`,
+    render: () => `<div class="seg">${FIGHTS.map(([id, n]) => `<button data-do="how" data-v="${id}" aria-pressed="${at === id}">${n}</button>`).join('')}</div><div class="list">${at === 'box' ? BOX_RULES() : POKER_RULES}${CAREER_RULES}</div>`,
     on: { how: v => { at = v; refreshSheet(); } }
   });
 }

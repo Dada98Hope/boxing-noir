@@ -21,10 +21,24 @@ import { bestHand, score, shuffledDeck } from './cards.js';
 export const START_HEALTH = 100;
 export const HANDS = 6;            // hands in a round
 export const KNOCKDOWN = 40;       // lose this much in one hand and you're on the canvas
-/** The most one hand can cost. Men throw harder when there's little time: 70 in a short fight, 50 in a twelve-rounder. */
-export const limitFor = rounds => Math.max(50, Math.min(70, Math.round(80 - rounds * 2.5)));
+/** The most one hand can cost. Men throw harder when there's little time: 70 in a short fight, 50 in a twelve-rounder, 42 for amateurs in headguards. */
+export const limitFor = (rounds, amateur = false) => amateur === true ? 42 : Math.max(50, Math.min(70, Math.round(80 - rounds * 2.5)));
 /** Health your corner gives back between rounds, more in long fights: 6 to 18 up to 12 to 24. */
 export const restFor = rounds => [8, 20].map(n => n + Math.max(-2, Math.min(4, rounds - 8)));
+/**
+ * How often professionals really get stopped: 895 bouts on big cards from 2018 to 2026, and the last ten
+ * years of world champions. Heavier men more, but hardly more over twelve rounds than over six.
+ * The rest of the world boxes to these (career/world.js), and your fights are tuned to them.
+ */
+export const STOPPED = { light: 0.42, middle: 0.52, heavy: 0.64, amateur: 0.1 };
+/** What the corner adds on top in poker, so long fights don't all end early. Boxing has forceFor() for that. */
+const CARE = { light: [7, 7], middle: [12, 18], heavy: [10, 15] };
+export const careFor = (rounds, power, amateur) => {
+  if (amateur) return 10;
+  if (rounds <= 4 || !CARE[power]) return 0;
+  const [six, twelve] = CARE[power];
+  return Math.round(six + (twelve - six) * Math.min(1, (rounds - 6) / 6));
+};
 export const BACKED = [1, 9];      // folds before the flop in a round that go unpunished, and what each one after that costs you in the corner
 
 export const ROPES = [0, 5, 10, 15]; // extra health lost for folding before the flop again and again
@@ -145,7 +159,7 @@ export function startHand(t, { deck } = {}) {
   for (const p of t.players) {
     Object.assign(p, { hole: [], bet: 0, totalBet: 0, actedTo: null, folded: false, allIn: false, last: null, line: '', heat: 0, plan: null, didVpip: false, didPfr: false });
     p.hands++;
-    p.aside = Math.max(0, p.stack - limitFor(t.rounds));
+    p.aside = Math.max(0, p.stack - limitFor(t.rounds, t.amateur));
     p.stack -= p.aside;
   }
   if (t.players[0].isHero) t.read.hands++;
@@ -422,11 +436,11 @@ export const patch = health => Math.max(0, Math.floor((START_HEALTH - health) / 
 /** The minute between rounds: each corner patches its fighter up. Returns what each got back. */
 export function corner(t, random = Math.random) {
   if (t.phase !== 'corner') throw new Error('not between rounds');
-  const [lo, hi] = restFor(t.rounds);
+  const [lo, hi] = restFor(t.rounds), care = t.style === 'box' ? 0 : careFor(t.rounds, t.power, t.amateur);
   const [free, cost] = BACKED;
   t.lost = [0, 0]; // health backing off really cost each of them here
   t.rest = t.players.map((p, i) => {
-    const got = lo + Math.floor(random() * (hi - lo + 1)) + p.corner + patch(p.stack);
+    const got = lo + Math.floor(random() * (hi - lo + 1)) + p.corner + patch(p.stack) + care;
     const heals = n => Math.max(0, Math.min(p.startStack - p.stack, n)); // never better than at the first bell
     const rest = heals(got - Math.max(0, (t.ran?.[i] || 0) - free) * cost);
     t.lost[i] = heals(got) - rest;

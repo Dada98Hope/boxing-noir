@@ -12,6 +12,7 @@ const plain = THEMES.filter(t => !t.group), ofGroup = g => THEMES.filter(t => t.
 const THEME_GROUPS = [['Theme', plain.filter(t => !t.light)], ['Theme, dark and simple', ofGroup('simple')], ['Theme, light', plain.filter(t => t.light)], ['Theme, holidays', ofGroup('holiday')]];
 
 const TOGGLES = [
+  ['hints', 'Boxing tips', 'Your corner calls out the answer to what he shows you, and says why a move worked'],
   ['sound', 'Sound effects', ''],
   ['ambience', 'Crowd noise', 'The hall murmurs while you’re in the ring'],
   ['autoDeal', 'Deal the next hand automatically', 'Poker only. Off, it waits for you after every hand'],
