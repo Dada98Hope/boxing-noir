@@ -3,7 +3,7 @@ import { app } from '../app.js';
 import { BACKS, FACES, TINTS } from '../data/decks.js';
 import { ICONS } from '../data/icons.js';
 import { THEMES } from '../data/themes.js';
-import { DECKS, SPEEDS } from '../prefs.js';
+import { DECKS, FIGHTS, SPEEDS } from '../prefs.js';
 import { cardBack, cardFace } from './cardView.js';
 import { ICON } from './dom.js';
 import { openSheet, refreshSheet } from './sheet.js';
@@ -14,8 +14,8 @@ const THEME_GROUPS = [['Theme', plain.filter(t => !t.light)], ['Theme, dark and 
 const TOGGLES = [
   ['sound', 'Sound effects', ''],
   ['ambience', 'Crowd noise', 'The hall murmurs while you’re in the ring'],
-  ['autoDeal', 'Deal the next hand automatically', 'Off, it waits for you after every hand'],
-  ['shotClock', 'Turn clock', '20 seconds to act, or your hand is folded'],
+  ['autoDeal', 'Deal the next hand automatically', 'Poker only. Off, it waits for you after every hand'],
+  ['shotClock', 'Turn clock', '20 seconds to act, or you fold. When boxing, you cover up'],
   ['handBar', 'Hand strength bar', 'From high card on the left to royal flush on the right'],
   ['chat', 'Trash talk', '']
 ];
@@ -33,7 +33,8 @@ export function openSettings({ back, changed = () => {} } = {}) {
     title: 'Settings', back,
     render() {
       const c = app.cfg;
-      return `${THEME_GROUPS.map(([title, themes]) => `<div class="group"><h3>${title}</h3><div class="choices themes">${themes.map(t => `
+      return `<div class="group"><h3>How you fight</h3><div class="seg">${FIGHTS.map(([id, n]) => `<button data-do="fight" data-v="${id}" aria-pressed="${c.fight === id}">${n}</button>`).join('')}</div><p class="hint">${c.fight === 'box' ? 'Read him and pick your punches: jab, power, body, block, slip or clinch.' : 'Heads-up poker, where your chips are your health.'} You can switch before every fight.</p></div>
+      ${THEME_GROUPS.map(([title, themes]) => `<div class="group"><h3>${title}</h3><div class="choices themes">${themes.map(t => `
         <button class="choice" data-do="theme" data-v="${t.id}" aria-pressed="${c.theme === t.id}"><div class="swatches">${t.dots.map(d => `<i style="background:${d}"></i>`).join('')}</div><b>${t.name}</b></button>`).join('')}</div></div>`).join('')}
       <div class="group"><h3>Cards</h3><button class="card-row" data-do="cards"><span class="looks" aria-hidden="true">${cardFace(SAMPLE[0])}${cardFace(SAMPLE[1])}${cardBack()}</span>
         <span><b>${nameOf(FACES, c.cardFace)}</b><small>Card back: ${nameOf(BACKS, c.cardBack)}</small></span>${ICON.next}</button></div>
@@ -42,7 +43,7 @@ export function openSettings({ back, changed = () => {} } = {}) {
       <div class="group"><h3>Fight speed</h3><div class="seg tight">${SPEEDS.map(s => `<button data-do="speed" data-v="${s}" aria-pressed="${c.speed === s}">${s}×</button>`).join('')}</div></div>
       <div>${TOGGLES.map(([k, name, sub]) => `<button class="toggle" role="switch" data-do="flip" data-v="${k}" aria-checked="${c[k]}"><span><b>${name}</b>${sub ? `<small>${sub}</small>` : ''}</span><i></i></button>`).join('')}</div>`;
     },
-    on: { theme: v => set({ theme: v }), speed: v => set({ speed: Number(v) }), flip: k => set({ [k]: !app.cfg[k] }), cards: () => openCards(self, set), icons: () => openIcons(self, set) }
+    on: { fight: v => set({ fight: v }), theme: v => set({ theme: v }), speed: v => set({ speed: Number(v) }), flip: k => set({ [k]: !app.cfg[k] }), cards: () => openCards(self, set), icons: () => openIcons(self, set) }
   });
 }
 

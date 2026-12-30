@@ -7,6 +7,7 @@ import { divisionOf } from '../data/divisions.js';
 import { FORMULA, boutsOf, countryTable, everyone, firstYear, goatRows, goats, ledger, lineage, personOf, recordBook, statsOf, yearbook } from '../career/legacy.js';
 import { ME, ORGS, TITLES, YEAR, ageOf, andList, championWord, fullName, fullRecord, isUndisputed, isWorld, orgsIn, recordText } from '../career/world.js';
 import { NATIONS } from '../data/nations.js';
+import { CRAFT } from '../data/ringcraft.js';
 import { hash, styleOf, temperOf } from '../engine/people.js';
 import { belt as beltPic, beltPics, beltRow, brief, esc, faceBox, flag, plural, toast } from './dom.js';
 import { openSheet, refreshSheet } from './sheet.js';
@@ -32,8 +33,10 @@ const beltLine = s => {
 /** What was at stake in a fight from the books. */
 const stake = x => x.belts || (x.title ? [x.title] : []), stakeWord = x => andList(stake(x).map(t => TITLES[t]));
 
+/** His style in the words of the way you fight: poker or boxing. */
+const styleHere = f => (app.cfg.fight === 'box' ? CRAFT[f.style] : styleOf(f.style));
 export const filmHtml = (f, level) => {
-  const got = scoutReport(f, level);
+  const got = scoutReport(f, level, app.cfg.fight);
   return `<div class="film stack">${got.map(x => `<div><b>${x.title}</b>${x.text ? `<p>${esc(x.text)}</p>` : `<div class="facts">${x.stats.map(([k, v]) => `<div><b class="tabular">${v}</b><span>${k}</span></div>`).join('')}</div>`}</div>`).join('')}</div>
     ${level < 4 ? `<p class="hint">${level ? 'Study more film to learn the rest.' : 'You know nothing about how he plays. Study film once the fight is signed.'}</p>` : ''}`;
 };
@@ -63,7 +66,7 @@ export function openFighter(id, back = null) {
       ${met.length ? `<div class="message">You’ve met ${met.length === 1 ? 'once' : `${met.length} times`}: ${met.map(h => `<span class="${{ W: 'up', L: 'down', D: '' }[h.result]}">${{ W: 'won', L: 'lost', D: 'drew' }[h.result]}</span>`).join(', ')}</div>` : ''}
       ${s ? statFacts(s, f.am || (me && c().amateur ? fullRecord(c().amateur) : '')) : ''}
       ${reignList(reigns)}
-      ${me ? '' : f.past ? (f.style ? `<div class="film stack"><div><b>${styleOf(f.style).name}</b><p>${esc(styleOf(f.style).desc)} ${temperOf(f.temper).name} by nature.</p></div></div>` : '') : filmHtml(f, c().scouted[id] || 0)}
+      ${me ? '' : f.past ? (f.style ? `<div class="film stack"><div><b>${styleHere(f).name}</b><p>${esc(styleHere(f).desc)} ${temperOf(f.temper).name} by nature.</p></div></div>` : '') : filmHtml(f, c().scouted[id] || 0)}
       ${s ? pointList(s) : ''}
       ${bouts.length ? `<div class="group"><h3>Fights<span>${bouts.length}</span></h3><div>${bouts.slice(0, all ? undefined : 15).map(boutRow).join('')}</div>${!all && bouts.length > 15 ? `<button class="btn" data-do="all">Show all ${bouts.length}</button>` : ''}${f.base ? '<p class="hint">Only fights since your first week are listed one by one.</p>' : ''}</div>` : ''}`,
     on: { all: () => { all = true; refreshSheet(); }, who: v => openFighter(v, () => openFighter(id, back)) }

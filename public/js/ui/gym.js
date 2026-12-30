@@ -6,8 +6,10 @@ import {
 } from '../career/career.js';
 import { statsOf } from '../career/legacy.js';
 import { ROPES, limitFor, restFor } from '../engine/bout.js';
+import { CLINCHES, EXCHANGES } from '../engine/box.js';
+import { FIGHTS } from '../prefs.js';
 import { LAYOFF, ME, TITLES, ageOf, byId, championWord, expected, fullName, fullRecord, isUndisputed, isWorld, orgsIn, ranking, recordText, titleWords } from '../career/world.js';
-import { POWER_NOTE, divisionOf } from '../data/divisions.js';
+import { BOX_NOTE, POWER_NOTE, divisionOf } from '../data/divisions.js';
 import { NATIONS } from '../data/nations.js';
 import { filmHtml, openFighter, openGoats, openHistory, openGreats } from './books.js';
 import { openSaves } from './saves.js';
@@ -84,6 +86,7 @@ function fightBox() {
     <button class="vs" data-do="foe">${faceBox(f, c().week, 'm')}<div><b>${esc(ringName(f))}</b><span>${flag(f.country)} ${rankText(f)}${fullRecord(f)} · age ${ageOf(f, c().week)}</span><span>${fight.rounds} rounds · ${esc(fight.venue)}${fight.purse ? ` · ${brief(fight.purse)}` : ''}</span></div></button>
     ${left > 0 ? `<div class="weeks" role="img" aria-label="${plural(left, 'week')} left">${Array.from({ length: all }, (_, i) => `<i class="${i < all - left ? 'on' : ''}"></i>`).join('')}</div>` : ''}
     ${conditionFacts()}
+    ${isFightWeek(c()) ? `<div class="seg" role="group" aria-label="How to fight">${FIGHTS.map(([id, n]) => `<button data-do="how" data-v="${id}" aria-pressed="${app.cfg.fight === id}">${n}</button>`).join('')}</div>` : ''}
     ${isFightWeek(c()) ? '<button class="btn primary" data-do="walk">Walk to the ring</button>' : ''}</section>`;
 }
 
@@ -117,9 +120,9 @@ const ACT = {
     render: () => `<p>You leave the amateurs with ${fullRecord(c().me)}${c().medals.length ? ` and ${plural(c().medals.length, 'medal')}` : ''}. Your professional record starts at 0–0, and medals bring a signing bonus.</p><p class="muted">Living costs ${cash(LIVING)} a week from now on.</p><button class="btn primary" data-do="yes">Sign the papers</button><button class="btn" data-close>Not yet</button>`,
     on: { yes: () => { const bonus = turnPro(c()); app.save(); closeSheet(); sfx.bell(3); toast(`Professional. Signing bonus ${cash(bonus)}`); draw(); } }
   }),
-  walk: () => { openBout(c()); app.save(); go.fight(true); },
+  walk: () => { openBout(c(), Math.random, app.cfg.fight); app.save(); go.fight(true); },
   goats: openGoats, greats: openGreats, history: openHistory, ranks: openRanks, record: openRecord, team: openTeam, more: openMore, settings: () => openSettings(), menu: () => go.start(),
-  again: () => go.fresh()
+  how: v => { app.set({ fight: v }); draw(); }, again: () => go.fresh()
 };
 for (const id of ['road', 'spar', 'film', 'rest', 'work']) ACT[id] = () => {
   const out = spendWeek(c(), id);
@@ -148,7 +151,7 @@ function openOffer(i) {
     title: o.event,
     render: () => `<div class="vs">${faceBox(f, c().week, 'm')}<div><b>${esc(ringName(f))}</b><span>${flag(f.country)} ${NATIONS[f.country].name} · age ${ageOf(f, c().week)}</span><span>${fullRecord(f)}${f.pro ? ` · ranked #${ranking(c().world, c().me).indexOf(f) + 1}` : ''}</span></div></div>
       <div class="facts"><div><b>${o.rounds}</b><span>Rounds</span></div><div><b>${plural(o.weeks, 'week')}</b><span>To prepare</span></div><div><b>${o.purse ? brief(o.purse) : 'None'}</b><span>Purse</span></div></div>
-      <div class="list"><div>${esc(o.venue)}</div><div>${{ Favourite: 'You’d be the favourite', Even: 'An even fight', Underdog: 'You’d be the underdog', 'Long shot': 'Almost nobody gives you a chance' }[oddsWord(f)]}. He’ll start with about ${camp.health} health.</div>${c().me.pro ? `<div class="muted">${POWER_NOTE[divisionOf(c().division).power]}</div>` : ''}${o.titles.length ? `<div>${beltPics(o.titles)}${upper(titleWords(o.titles))} on the line${o.titles.length > 1 ? ', winner takes all' : ''}</div>` : ''}</div>
+      <div class="list"><div>${esc(o.venue)}</div><div>${{ Favourite: 'You’d be the favourite', Even: 'An even fight', Underdog: 'You’d be the underdog', 'Long shot': 'Almost nobody gives you a chance' }[oddsWord(f)]}. He’ll start with about ${camp.health} health.</div>${c().me.pro ? `<div class="muted">${(app.cfg.fight === 'box' ? BOX_NOTE : POWER_NOTE)[divisionOf(c().division).power]}</div>` : ''}${o.titles.length ? `<div>${beltPics(o.titles)}${upper(titleWords(o.titles))} on the line${o.titles.length > 1 ? ', winner takes all' : ''}</div>` : ''}</div>
       ${filmHtml(f, c().scouted[f.id] || 0)}
       <button class="btn primary pinned" data-do="sign" ${early ? 'disabled' : ''}>${early ? `You can box again in ${plural(layoffOf(c()), 'week')}` : 'Sign the fight'}</button>`,
     on: { sign: () => { if (!sign(c(), o)) return; app.save(); closeSheet(); sfx.bell(); draw(); $('gym').querySelector('.scroll').scrollTop = 0; } }
@@ -191,7 +194,7 @@ function openTeam() {
   });
 }
 
-const RULES = `<div class="list">
+const POKER_RULES = `
   <div><b>Your chips are your health.</b> You start around 100, and it only goes down: lose a hand and you lose what you put in, win one and only he is hurt. Lose it all and you’re knocked out.</div>
   <div><b>Six hands make a round.</b> Whoever does more damage wins it 10–9.</div>
   <div><b>One hand can only cost so much:</b> ${limitFor(12)} health in a twelve-round fight, up to ${limitFor(4)} in the shortest ones, where everyone throws harder. With less than that left, a single hand can finish you.</div>
@@ -199,11 +202,35 @@ const RULES = `<div class="list">
   <div><b>Lose 40 or more in one hand</b> and you go down, which costs another point if you lose the round.</div>
   <div><b>Between rounds</b> each corner gives back ${restFor(4).join(' to ')} health in a short fight and ${restFor(12).join(' to ')} over twelve rounds, plus stamina and cutman, and more if you’re badly hurt. Never above what you started with.</div>
   <div><b>After the last bell</b> the points decide. Level cards are a draw, except for amateurs.</div>
-  <div><b>Heavier men hit harder:</b> bigger blinds, more knockouts.</div>
+  <div><b>Heavier men hit harder:</b> bigger blinds, more knockouts.</div>`;
+const CAREER_RULES = `
   <div><b>Everyone rests after a fight.</b> Professionals are off for at least ${LAYOFF.bout} weeks, champions usually longer. Get stopped and it’s ${LAYOFF.stopped} or more, amateurs too, with no sparring for the first four. You can sign your next fight and train for it in the meantime.</div>
   <div><b>Title shots go to fighters on a run.</b> Win ${SHOT_STREAK.nat} in a row for a national shot, ${SHOT_STREAK.cont} for a continental or world one, and be ranked high enough.</div>
-  <div><b>There are four world belts:</b> WBA, WBC, IBF and WBO. A champion puts up all he has every time, and can meet the other champions for theirs. Hold all four and you’re undisputed.</div></div>`;
-export const openRules = () => openSheet({ title: 'The rules', render: () => RULES });
+  <div><b>There are four world belts:</b> WBA, WBC, IBF and WBO. A champion puts up all he has every time, and can meet the other champions for theirs. Hold all four and you’re undisputed.</div>`;
+const BOX_RULES = `
+  <div><b>You both pick a move in secret,</b> and they land at the same moment. ${EXCHANGES} exchanges make a round.</div>
+  <div><b>Jab:</b> quick and cheap. It catches a man who slips, but not one who blocks.</div>
+  <div><b>Power:</b> hurts the most and costs the most stamina. If he slips it, you walk onto a counter.</div>
+  <div><b>Body:</b> goes under a block or a clinch and takes his stamina. A jab beats you to it.</div>
+  <div><b>Block:</b> takes the sting out of jabs and power punches, and you catch your breath.</div>
+  <div><b>Slip:</b> makes a power punch miss and hits back hard. A jab finds you.</div>
+  <div><b>Clinch:</b> smothers head punches and gives you the most stamina back. The referee allows ${CLINCHES} a round.</div>
+  <div><b>Watch your stamina,</b> the thin bar. Below half your punches get softer, and when it’s nearly gone you get hurt more too.</div>
+  <div><b>Watch him.</b> Sometimes you see what he’s about to do, more often if you’ve studied his film. It can be a feint. Everyone also has a habit that gives him away, and your corner may spot it.</div>
+  <div><b>Whoever does more damage wins the round</b> 10–9. Each knockdown costs another point if you lose the round.</div>
+  <div><b>With no health left you go down.</b> You may beat the count, but less likely each time. A big punch can also drop you early, and three knockdowns in a round end the fight.</div>
+  <div><b>Between rounds</b> each corner gives back health and stamina, more if you trained your stamina. Your health never goes above what you started with.</div>
+  <div><b>After the last bell</b> the points decide. Level cards are a draw, except for amateurs.</div>
+  <div><b>Heavier men hit harder,</b> and so do brawlers.</div>`;
+/** @param {'poker'|'box'} [style] which way of fighting to explain first */
+export function openRules(style) {
+  let at = FIGHTS.some(f => f[0] === style) ? style : app.cfg.fight;
+  openSheet({
+    title: 'The rules',
+    render: () => `<div class="seg">${FIGHTS.map(([id, n]) => `<button data-do="how" data-v="${id}" aria-pressed="${at === id}">${n}</button>`).join('')}</div><div class="list">${at === 'box' ? BOX_RULES : POKER_RULES}${CAREER_RULES}</div>`,
+    on: { how: v => { at = v; refreshSheet(); } }
+  });
+}
 
 function openMore() {
   openSheet({

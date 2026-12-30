@@ -401,7 +401,7 @@ export function scoreRound(net, downs) {
   return card;
 }
 
-function endRound(t) {
+export function endRound(t) {
   const net = roundNet(t, 0);
   t.nets.push(net);
   t.cards.push(scoreRound(net, t.downs));

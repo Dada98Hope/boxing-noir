@@ -7,6 +7,9 @@ import { LINES } from '../data/lines.js';
 import { decide, thinkTime } from '../engine/bot.js';
 import { act, allInWord, corner, dealStreet, health, legal, limitFor, retire, ropes, roundNet, settle, startHand, totals } from '../engine/bout.js';
 import { RANK_PLURAL, RANK_STR, bestHand, equities, handRank } from '../engine/cards.js';
+import { boxCorner, exchange, startExchange } from '../engine/box.js';
+import { plan, remember } from '../engine/boxbot.js';
+import { boxAdvice, clash, describe, dockHtml, foeFacts, tellText } from './boxing.js';
 import { cardBack, cardFace } from './cardView.js';
 import { belt, beltPics, $, ICON, brief, chipCard, esc, faceOf, moved, plural, setHTML, signed, toast } from './dom.js';
 import { confirm, openGym, openRules } from './gym.js';
@@ -28,6 +31,7 @@ const c = () => app.career;
 const sideOf = seat => (seat === (t.red ?? 0) ? 'red' : 'blue'); // your corner depends on the rankings
 const hero = () => t.players[0];
 const him = () => t.players[1];
+const boxing = () => t.style === 'box';
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const ahead = net => (net > 0 ? `${net} up` : net < 0 ? `${-net} down` : 'level');
 const still = () => document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -40,7 +44,7 @@ export function bindRing() {
   $('btn-menu').onclick = openMenu;
   $('btn-score').onclick = openScore;
   $('btn-sound').onclick = () => { app.set({ sound: !app.cfg.sound }); sfx.crowd(true); drawChrome(); };
-  $('dock').onclick = e => { const b = e.target.closest('[data-do]'); if (b) DOCK[b.dataset.do]?.(); };
+  $('dock').onclick = e => { const b = e.target.closest('[data-do]'); if (b) DOCK[b.dataset.do]?.(b.dataset.v); };
   $('raise-presets').innerHTML = [['min', 'Min'], [0.33, '⅓'], [0.5, '½'], [0.75, '¾'], [1, 'Pot'], ['max', 'Max']].map(([v, n]) => `<button class="btn" data-v="${v}">${n}</button>`).join('');
   $('raise-presets').onclick = e => { const b = e.target.closest('[data-v]'); if (b) preset(b.dataset.v); };
   $('raise-slider').oninput = e => setRaise(fromSlider(e.target.value));
@@ -60,6 +64,9 @@ export function openRing(entrance = false) {
   armed = null;
   for (const [id, seat] of [['corner-you', 0], ['corner-foe', 1]]) for (const x of ['red', 'blue']) $(id).classList.toggle(x, sideOf(seat) === x);
   $('arena').querySelector('.canvas').classList.toggle('swap', sideOf(0) === 'blue');
+  $('ring').classList.toggle('boxing', boxing());
+  if (boxing()) for (const x of ['pot', 'foe-cards', 'hero-cards', 'hero-meta', 'rank-bar']) setHTML($(x), '');
+  feed('');
   $('start').hidden = $('gym').hidden = true;
   $('ring').hidden = false;
   $('say').hidden = true;
@@ -90,7 +97,7 @@ function openTape() {
   openSheet({
     title: fight.event, locked: true,
     render: () => `<div class="duel">${side(c().me, hero())}${side(foe, him())}</div>
-      <p class="hint" style="text-align:center">${t.rounds} rounds of ${t.hands} hands · blinds ${t.sb}/${t.bb} · ${esc(fight.venue)}</p>
+      <p class="hint" style="text-align:center">${t.rounds} rounds of ${t.hands} ${boxing() ? 'exchanges' : `hands · blinds ${t.sb}/${t.bb}`} · ${esc(fight.venue)}</p>
       ${app.cfg.chat ? `<p class="quote" style="text-align:center">${esc(pick(LINES[foe.temper].intro))}</p>` : ''}
       <button class="btn primary" data-do="go">Touch gloves</button>`,
     on: { go: () => { closeSheet(); sfx.bell(1); loop(); } }
@@ -115,6 +122,7 @@ function wait(ms, id) {
 
 async function loop() {
   const id = ++run;
+  if (boxing()) return boxLoop(id);
   while (id === run) {
     if (t.between) return openCorner();
     if (t.phase === 'act') {
@@ -165,6 +173,48 @@ async function loop() {
       if (!await wait(560, id)) return;
     }
   }
+}
+
+/** The same loop for a boxing fight: both choose, both land. */
+async function boxLoop(id) {
+  while (id === run) {
+    if (t.between) return openCorner();
+    if (t.phase === 'act') {
+      feed(`${esc(tellText(t))}${t.handNum === 1 ? '<small>The number on each move is stamina</small>' : ''}`);
+      navigator.vibrate?.(15);
+      const move = await new Promise(resolve => { answer = resolve; startClock(id); draw(); });
+      stopClock();
+      if (id !== run) return;
+      const before = t.players.map(p => p.prev?.move), r = exchange(t, move);
+      remember(t, before);
+      app.save();
+      if (!await blows(id, r)) return;
+    } else if (t.outcome) return finish(id);
+    else if (t.phase === 'corner') {
+      boxCorner(t);
+      t.between = true;
+      app.save();
+    } else {
+      startExchange(t, [null, plan(t, 1)]);
+      app.save();
+    }
+  }
+}
+
+/** Show what both threw and who felt it. Returns false if the loop was cancelled. */
+async function blows(id, r) {
+  draw();
+  feed(describe(r, foe));
+  if (!r.damage[0] && !r.damage[1]) sfx.fold();
+  r.damage.forEach((d, seat) => { if (d) hit(seat, d, Math.min(1, d / 34)); });
+  const worst = Math.max(...r.damage);
+  if (r.down >= 0 || worst >= 17 && Math.random() < 0.6 || worst >= 10 && Math.random() < 0.15) say(LINES[foe.temper][r.hurt === 1 ? 'hurt' : 'hit'], 500);
+  if (!await wait(r.down >= 0 ? 1000 : worst || r.feint ? 1500 : 1000, id)) return false;
+  if (r.down >= 0 && !await count(id, r.down, r.ko)) return false;
+  if (!r.bell) return id === run;
+  sfx.bell(t.outcome ? 3 : 1);
+  feed(t.outcome ? 'The final bell' : `End of round ${t.round}`);
+  return wait(1100, id);
 }
 
 /** Sound and movement for an action just taken, before the ring is redrawn. */
@@ -270,6 +320,7 @@ function startClock(id) {
     if (id !== run) return stopClock();
     if (isSheetOpen() || document.hidden) return;
     if (--ui.clock <= 0) {
+      if (boxing()) { toast('Out of time: you cover up'); return choose('block'); }
       const { toCall } = legal(t, 0);
       toast(toCall ? 'Out of time: folded' : 'Out of time: checked');
       return choose({ type: toCall ? 'fold' : 'check' });
@@ -348,7 +399,7 @@ const feed = html => setHTML($('feed'), html);
 function drawChrome() {
   setHTML($('btn-sound'), app.cfg.sound ? ICON.sound : ICON.mute);
   const done = t.phase === 'idle' || t.phase === 'corner' ? t.hand : t.hand - 1;
-  setHTML($('bar-info'), `<b>Round ${t.round} of ${t.rounds}</b><div class="pips" role="img" aria-label="Hand ${t.hand} of ${t.hands}">${Array.from({ length: t.hands }, (_, i) => `<i class="${i < done ? 'done' : i === done ? 'now' : ''}"></i>`).join('')}<span class="tabular">${t.sb}/${t.bb}</span></div>`);
+  setHTML($('bar-info'), `<b>Round ${t.round} of ${t.rounds}</b><div class="pips" role="img" aria-label="${boxing() ? 'Exchange' : 'Hand'} ${t.hand} of ${t.hands}">${Array.from({ length: t.hands }, (_, i) => `<i class="${i < done ? 'done' : i === done ? 'now' : ''}"></i>`).join('')}${boxing() ? '' : `<span class="tabular">${t.sb}/${t.bb}</span>`}</div>`);
   const [a, b] = totals(t);
   setHTML($('btn-score'), `<b class="tabular">${t.cards.length ? `${a}–${b}` : '0–0'}</b>Cards`);
 }
@@ -358,6 +409,10 @@ function draw() {
   drawChrome();
   drawFighter($('corner-you'), hero(), c().me);
   drawFighter($('corner-foe'), him(), foe);
+  if (boxing()) {
+    setHTML($('board'), clash(t, foe));
+    return drawDock();
+  }
   setHTML($('pot'), t.pot ? `At stake<b class="tabular">${t.pot}</b>` : '');
   const r = t.result, glow = x => (r?.winIds.length ? (r.winIds.includes(x.id) ? 'win' : 'dim') : '');
   setHTML($('board'), Array.from({ length: 5 }, (_, i) => {
@@ -393,11 +448,18 @@ function drawFighter(el, p, f) {
   const w = `${Math.min(100, hp)}%`;
   for (const k of ['.lag', '.now']) el.querySelector(k).style.setProperty('--w', w);
   el.querySelector('.extra').style.setProperty('--w', `${Math.max(0, Math.min(100, hp - 100))}%`);
+  if (boxing()) {
+    const gas = el.querySelector('.gas');
+    gas.style.setProperty('--w', `${p.gas}%`);
+    gas.classList.toggle('low', p.gas < 40);
+    gas.setAttribute('aria-label', `Stamina ${p.gas}`);
+  }
   const last = p.last && t.phase !== 'idle' ? `<span class="badge ${p.last.type}">${p.last.verb}${p.last.amount ? ` ${p.last.amount}` : ''}</span>` : '';
   setHTML(el.querySelector('.who-foot'), `${t.dealer === p.id && p.hole.length ? '<span class="btn-puck" title="Button">D</span>' : ''}${!p.id && ui.clock ? `<span class="clock tabular ${ui.clock <= 5 ? 'late' : ''}" aria-label="${ui.clock} seconds left">${ui.clock}</span>` : ''}${turn && ui.thinking ? '<span class="thinking" aria-label="Thinking"><i></i><i></i><i></i></span>' : last}${p.id && ui.eq ? `<span class="equity tabular">${ui.eq[1]}%</span>` : ''}${net ? `<span class="tagline tabular ${net > 0 ? 'up' : 'down'}">${ahead(net)} this round</span>` : ''}`);
 }
 
 function drawDock() {
+  if (boxing()) return setHTML($('dock'), dockHtml(t, t.phase === 'act' && !!answer));
   const h = hero(), btn = (d, label, cls = '', attrs = '') => `<button class="btn ${cls}" data-do="${d}" ${attrs}>${label}</button>`;
   const two = (a, b) => `<span>${a}<small class="tabular">${b}</small></span>`;
   let html;
@@ -416,12 +478,13 @@ const DOCK = {
   fold: () => choose({ type: 'fold' }), call: () => choose({ type: 'call' }), raise: raisePressed,
   armFold: () => { armed = armed === 'fold' ? null : 'fold'; drawDock(); },
   armCall: () => { armed = armed === 'call' ? null : 'call'; drawDock(); },
-  skip: () => skip?.()
+  skip: () => skip?.(), move: v => choose(v)
 };
 
 function onKey(e) {
   if (!t || $('ring').hidden || isSheetOpen() || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (e.key === 'Escape') return closeRaise();
+  if (boxing() && /^[1-6]$/.test(e.key)) return $('dock').querySelectorAll('[data-do="move"]')[e.key - 1]?.click();
   if ((e.key === ' ' || e.key === 'Enter') && e.target.closest('button')) return;
   const key = { f: ['fold', 'armFold'], c: ['call', 'armCall'], r: ['raise'], ' ': ['skip', 'call'], Enter: ['raise', 'skip'] }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   const b = key?.map(k => $('dock').querySelector(`[data-do="${k}"]:not(:disabled)`)).find(Boolean);
@@ -479,8 +542,7 @@ function knock(seat) {
 }
 
 /** Damage lands: the face rocks back, and the number says how badly. */
-function hit(seat, damage) {
-  const x = Math.min(1, damage / 60);
+function hit(seat, damage, x = Math.min(1, damage / 60)) {
   sfx.punch(x);
   if (seat === 0) navigator.vibrate?.(30 + x * 150);
   if (still()) return;
@@ -493,7 +555,7 @@ function hit(seat, damage) {
   $('fx').append(burst);
   const s = 0.45 + x * 1.1, at = k => `translate(${p.x - 55}px, ${p.y - 55}px) scale(${k})`;
   burst.animate([{ transform: at(s * 0.3), opacity: 1 }, { transform: at(s), opacity: 1, offset: 0.4 }, { transform: at(s * 1.15), opacity: 0 }], { duration: 330, easing: 'ease-out', fill: 'both' }).finished.catch(() => {}).finally(() => burst.remove());
-  float(seat, `−${damage}`, damage >= 25 ? 'big' : '');
+  float(seat, `−${damage}`, x >= 0.42 ? 'big' : '');
 }
 
 function float(seat, text, cls) {
@@ -528,6 +590,7 @@ const scorecard = () => {
 
 /** What a good trainer would have noticed. */
 function advice() {
+  if (boxing()) return boxAdvice(t);
   const [a, b] = totals(t), p = him(), left = t.rounds - t.round + 1, out = [];
   if (left === 1 && a - b <= -2) out.push('You’re behind. Points won’t save you now: go and knock him out.');
   else if (left === 1 && a - b >= 2) out.push('It’s yours if you stay on your feet. No heroics.');
@@ -548,7 +611,7 @@ function advice() {
 function openCorner() {
   const i = t.cards.length - 1, [x, y] = t.cards[i];
   draw();
-  const col = (f, p) => `<div><div class="face ${sideOf(p.id)}">${faceOf(f, c().week, { health: p.stack, side: sideOf(p.id) })}</div><b>${p.id ? esc(foe.last) : 'You'}</b><div class="big tabular">${p.stack}</div><b class="up tabular">+${t.rest[p.id]}</b></div>`;
+  const col = (f, p) => `<div><div class="face ${sideOf(p.id)}">${faceOf(f, c().week, { health: p.stack, side: sideOf(p.id) })}</div><b>${p.id ? esc(foe.last) : 'You'}</b><div class="big tabular">${p.stack}</div><b class="up tabular">+${t.rest[p.id]}</b>${boxing() ? `<span class="muted tabular">Stamina ${p.gas}</span>` : ''}</div>`;
   openSheet({
     title: `Round ${i + 1}: ${x > y ? 'yours' : x < y ? 'his' : 'even'}, ${x}–${y}`, locked: true,
     render: () => `<div class="duel">${col(c().me, hero())}${col(foe, him())}</div>
@@ -597,11 +660,11 @@ function openScore() {
 }
 
 function openFoe() {
-  const p = him(), pc = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '–'), known = scoutReport(foe, c().scouted[foe.id] || 0);
+  const p = him(), pc = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '–'), known = scoutReport(foe, c().scouted[foe.id] || 0, t.style);
   const mood = p.tilt >= 55 ? 'Rattled' : p.confidence >= 72 ? 'Confident' : p.confidence <= 32 ? 'Doubting himself' : 'Composed';
   openSheet({
     title: fullName(foe),
-    render: () => `<div class="facts"><div><b>${mood}</b><span>Mood</span></div><div><b class="tabular">${pc(p.vpip, p.hands)}</b><span>Hands played</span></div><div><b class="tabular">${pc(p.pfr, p.hands)}</b><span>Raises first</span></div><div><b class="tabular">${pc(p.gaveUp, p.faced)}</b><span>Folds to a bet</span></div><div><b class="tabular">${p.aggActs}</b><span>Bets after the flop</span></div><div><b class="tabular">${p.callActs}</b><span>Calls after the flop</span></div></div>
+    render: () => `${boxing() ? `<div class="message">${mood}. Stamina ${p.gas}.</div>${foeFacts(t)}` : `<div class="facts"><div><b>${mood}</b><span>Mood</span></div><div><b class="tabular">${pc(p.vpip, p.hands)}</b><span>Hands played</span></div><div><b class="tabular">${pc(p.pfr, p.hands)}</b><span>Raises first</span></div><div><b class="tabular">${pc(p.gaveUp, p.faced)}</b><span>Folds to a bet</span></div><div><b class="tabular">${p.aggActs}</b><span>Bets after the flop</span></div><div><b class="tabular">${p.callActs}</b><span>Calls after the flop</span></div></div>`}
       <div class="film stack">${known.map(x => `<div><b>${x.title}</b>${x.text ? `<p>${esc(x.text)}</p>` : `<div class="facts">${x.stats.map(([k, v]) => `<div><b class="tabular">${v}</b><span>${k}</span></div>`).join('')}</div>`}</div>`).join('') || '<p class="hint">You didn’t study any film of him.</p>'}</div>`
   });
 }
@@ -609,10 +672,10 @@ function openFoe() {
 function openMenu() {
   openSheet({
     title: 'Fight menu',
-    render: () => `<button class="btn" data-do="settings">Settings</button><button class="btn" data-do="log">Hand log</button><button class="btn" data-do="rules">The rules</button><button class="btn" data-do="out">Back to main menu</button><p class="hint" style="text-align:center">The fight is saved. You can go on from here later.</p><button class="btn danger" data-do="towel">Throw in the towel</button>`,
+    render: () => `<button class="btn" data-do="settings">Settings</button><button class="btn" data-do="log">${boxing() ? 'Fight log' : 'Hand log'}</button><button class="btn" data-do="rules">The rules</button><button class="btn" data-do="out">Back to main menu</button><p class="hint" style="text-align:center">The fight is saved. You can go on from here later.</p><button class="btn danger" data-do="towel">Throw in the towel</button>`,
     on: {
-      settings: () => openSettings({ back: openMenu, changed }), rules: openRules, out: () => leave(openStart),
-      log: () => openSheet({ title: 'Hand log', render: () => `<div class="list">${t.log.slice().reverse().map(l => `<div class="${l.startsWith('—') ? 'hand-rule' : ''}">${esc(l)}</div>`).join('')}</div>` }),
+      settings: () => openSettings({ back: openMenu, changed }), rules: () => openRules(t.style || 'poker'), out: () => leave(openStart),
+      log: () => openSheet({ title: boxing() ? 'Fight log' : 'Hand log', render: () => `<div class="list">${t.log.slice().reverse().map(l => `<div class="${l.startsWith('—') ? 'hand-rule' : ''}">${esc(l)}</div>`).join('')}</div>` }),
       towel: () => confirm('Throw in the towel?', 'It counts as a stoppage loss.', 'Give up', () => { retire(t); app.save(); answer = null; closeRaise(); finish(++run); })
     }
   });
