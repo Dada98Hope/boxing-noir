@@ -7,7 +7,7 @@ import { esc, toast } from './dom.js';
 import { openSheet, refreshSheet } from './sheet.js';
 
 const PROBLEM = {
-  unreadable: 'That isn’t a Poke-Box-Er save, or part of it is missing.',
+  unreadable: 'That isn’t a Boxing Noir save, or part of it is missing.',
   older: 'That save is older than your career here. You can only move forward.',
   same: 'That is the save you already have here.'
 };
@@ -31,7 +31,7 @@ export function openSaves() {
         ${open ? '<textarea class="field" id="save-code" rows="3" aria-label="Save code" autocapitalize="none" autocorrect="off" spellcheck="false"></textarea><button class="btn primary" data-do="load">Load this code</button>' : ''}</div>`,
     on: {
       file: async () => {
-        const file = new File([await exportCode(app.career, app.greats)], `poke-box-er-${app.career.me.last.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '') || 'save'}.txt`, { type: 'text/plain' });
+        const file = new File([await exportCode(app.career, app.greats)], `boxing-noir-${app.career.me.last.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '') || 'save'}.txt`, { type: 'text/plain' });
         // Phones get the share sheet (AirDrop, messages, files); computers download.
         if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
           try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }

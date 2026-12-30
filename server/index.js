@@ -25,7 +25,7 @@ export function createApp() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const server = createApp().listen(PORT, () => console.log(`Poke-Box-Er on http://localhost:${PORT}`));
+  const server = createApp().listen(PORT, () => console.log(`Boxing Noir on http://localhost:${PORT}`));
   for (const sig of ['SIGINT', 'SIGTERM']) {
     process.on(sig, () => {
       server.close(() => process.exit(0));

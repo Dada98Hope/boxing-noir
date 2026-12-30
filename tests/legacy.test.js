@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { closeBout, createCareer, isFightWeek, openBout, sign, spendWeek, turnPro, upgrade, yearOf } from '../public/js/career/career.js';
+import { closeBout, createCareer, isFightWeek, openBout, sign, spendWeek, turnPro, outdated, upgrade, yearOf } from '../public/js/career/career.js';
 import { FORMULA, boutsOf, countryTable, everyone, goatPoints, goats, ledger, lineage, personOf, recordBook, statsOf, yearbook } from '../public/js/career/legacy.js';
 import { ME, ORGS, YEAR, createWorld, fullName, isWorld, logFight, ranking, unpack } from '../public/js/career/world.js';
 import { NATIONS } from '../public/js/data/nations.js';
@@ -169,4 +169,31 @@ test('collecting belts is one time as champion, and undisputed counts once', () 
   assert.deepEqual(s.belts, { wba: 1, wbc: 1, ibf: 1, wbo: 2 });
   s = book([at('world', 10, 80), ...ORGS.map(t => at(t, 80, null, { split: 1 }))]); // the old title splits in his hands
   assert.deepEqual([s.world.won, s.extra, s.undisputed, s.worldWeeks], [1, 0, 0, 190]);
+});
+
+test('a career from the poker days goes on: a fight under way starts again, a finished one counts', () => {
+  const make = () => {
+    const c = createCareer({ first: 'Jan', last: 'Novak', nick: '', country: 'CZ', division: 'welter', look: {} });
+    sign(c, { ...c.offers[0], weeks: 1 });
+    while (!isFightWeek(c)) spendWeek(c, 'rest');
+    // What a poker fight looked like in a save.
+    c.tend = { hands: 9, vpip: 5, pfr: 2, aggActs: 3, callActs: 2 };
+    delete c.moves;
+    const p = id => ({ id, isHero: !id, name: 'x', stack: 60, startStack: 100, corner: 0, cards: [], bet: 0, totalBet: 4, folded: false, confidence: 55, tilt: 0 });
+    c.bout = { v: 1, rounds: 3, hands: 6, round: 2, hand: 3, handNum: 9, cards: [[10, 9]], nets: [5], phase: 'act', deck: [], board: [], outcome: null, players: [p(0), p(1)], log: [], red: 0, knockdowns: [0, 0], downs: [0, 0] };
+    return c;
+  };
+  const c = make(), foe = c.fight.foe;
+  assert.ok(outdated(c));
+  upgrade(c);
+  assert.ok(!outdated(c) && !('tend' in c));
+  assert.deepEqual([c.bout, c.fight.foe, isFightWeek(c)], [null, foe, true]);
+  assert.equal(openBout(c).style, 'box');
+
+  const done = make();
+  done.bout.outcome = { winner: 0, method: 'KO', round: 2, hand: 3, totals: [10, 9] };
+  upgrade(done);
+  assert.ok(!outdated(done));
+  closeBout(done);
+  assert.deepEqual([done.me.w, done.me.ko, done.fight, done.bout], [1, 1, null, null]);
 });

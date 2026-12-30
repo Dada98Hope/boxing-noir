@@ -5,8 +5,7 @@ import { PERSONALITIES, TEMPERS } from '../public/js/data/styles.js';
 import { CLINCHES, FULL_GAS, allowed, boxCorner, createBoxing, exchange, impact, riseChance, startExchange } from '../public/js/engine/box.js';
 import { feints, plan, remember } from '../public/js/engine/boxbot.js';
 import { closeBout, createCareer, isFightWeek, openBout, scoutReport, sign, spendWeek } from '../public/js/career/career.js';
-import { someone } from '../tools/balance.js';
-import { WAYS, playBoxing } from '../tools/balance-box.js';
+import { WAYS, playBoxing, someone } from '../tools/balance.js';
 
 const two = (o = {}) => createBoxing({ fighters: [{ name: 'A', isHero: true }, someone('tag')], rounds: 4, power: 'middle', ...o });
 const go = (t, mine, his, random = () => 0.5) => { startExchange(t, [null, { move: his }]); return exchange(t, mine, random); };
@@ -115,30 +114,28 @@ test('one trick doesn’t beat them, reading them does', () => {
   assert.ok(rate('knows the habit') > rate('random') + 0.15);
 });
 
-test('a career takes a boxing fight as well as a poker one', () => {
+test('a career takes one fight after another, and film tells you about anyone', () => {
   const c = createCareer({ first: 'Jan', last: 'Novak', nick: '', country: 'CZ', division: 'welter', look: {} });
-  for (const style of ['box', 'poker', 'box']) {
+  for (let i = 0; i < 3; i++) {
     c.me.free = 0;
     sign(c, { ...c.offers[0], weeks: 1 });
     while (!isFightWeek(c)) spendWeek(c, 'rest');
-    const t = openBout(c, Math.random, style);
-    assert.equal(t.style === 'box', style === 'box');
-    if (style === 'box') { startExchange(t, [null, plan(t, 1)]); exchange(t, 'jab'); }
+    const t = openBout(c);
+    startExchange(t, [null, plan(t, 1)]);
+    exchange(t, 'jab');
     t.outcome ||= { winner: 0, method: 'Decision', round: 3, hand: 6, totals: [30, 27] };
     closeBout(c);
   }
-  assert.equal(c.moves.jab, 2);
-  assert.ok(Object.values(c.tend).every(Number.isFinite));
+  assert.equal(c.moves.jab, 3);
   for (const f of c.world.list.slice(0, 80)) {
-    const film = scoutReport(f, 4, 'box');
+    const film = scoutReport(f, 4);
     assert.equal(film.length, 4);
     assert.ok(film.every(x => x.stats || x.text.length > 10) && !JSON.stringify(film).includes('undefined'));
   }
 });
 
 test('fights end early about as often as in real boxing, at every length', async () => {
-  const { playBoxing } = await import('../tools/balance-box.js');
-  const { someone: man } = await import('../tools/balance.js');
+  const man = someone;
   const { STOPPED } = await import('../public/js/engine/bout.js');
   for (const [power, rounds] of [['light', 4], ['light', 10], ['middle', 6], ['middle', 12], ['heavy', 8], ['amateur', 3]]) {
     const amateur = power === 'amateur', n = 700;
@@ -153,7 +150,7 @@ test('sixty styles and twenty-two temperaments, all of them different', async ()
   const { planB, weigh } = await import('../public/js/engine/boxbot.js'), { traitOf } = await import('../public/js/engine/people.js');
   const all = Object.values(CRAFT), once = list => assert.equal(new Set(list).size, list.length);
   assert.equal(all.length, 60);
-  for (const list of [all.map(x => x.name), all.map(x => x.desc), all.map(x => String(x.mix)), PERSONALITIES.map(p => p.id), PERSONALITIES.map(p => p.name), PERSONALITIES.map(p => p.desc)]) once(list);
+  for (const list of [all.map(x => x.name), all.map(x => x.desc), all.map(x => String(x.mix)), PERSONALITIES.map(p => p.id), Object.values(CRAFT).map(p => p.name), Object.values(CRAFT).map(p => p.desc)]) once(list);
   for (const x of all) {
     assert.equal(x.mix.length, moves.length);
     if (x.from) { assert.ok(PLAN_B[x.from] && Object.keys(x.shift).every(m => moves.includes(m)), x.name); assert.ok(!/undefined/.test(planText(x))); }

@@ -1,11 +1,12 @@
 // The save slot and settings. Everything is written after every step, so closing
-// the app in the middle of a hand brings you back to the same hand.
+// the app in the middle of a round brings you back to the same spot.
 // The division's past is big and changes once a week at most, so it has a slot of its own.
 import { outdated, upgrade } from './career/career.js';
 import { addGreats, biography, isGreat } from './career/greats.js';
 import { THEMES } from './data/themes.js';
 import { cleanPrefs } from './prefs.js';
 
+// The game's first name, Poke-Box-Er. Careers are stored under it, so these never change.
 const SAVE = 'poke-box-er', PAST = 'poke-box-er:past', PREFS = 'poke-box-er:prefs', GREATS = 'poke-box-er:greats';
 
 const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -69,12 +70,12 @@ export const app = {
   /** Multiplier on every pause. */
   pace: () => 1.1 / app.cfg.speed,
   applyPrefs() {
-    const root = document.documentElement, { theme, deckStyle, icon } = app.cfg;
-    Object.assign(root.dataset, { theme, tone: THEMES.find(t => t.id === theme).light ? 'light' : 'dark', deck: deckStyle });
-    root.style.setProperty('--anim-scale', Math.min(1.5, app.pace())); // slow means longer pauses, not crawling cards
+    const root = document.documentElement, { theme, icon } = app.cfg;
+    Object.assign(root.dataset, { theme, tone: THEMES.find(t => t.id === theme).light ? 'light' : 'dark' });
+    root.style.setProperty('--anim-scale', Math.min(1.5, app.pace())); // slow means longer pauses, not crawling movement
     document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--bg').trim();
     // A phone looks at these when the game is added to the home screen, so they always name the icon you chose.
-    const links = { icon: `icons/${icon}.svg`, 'apple-touch-icon': `icons/${icon}-180.png`, manifest: icon === 'spade' ? 'manifest.webmanifest' : `icons/${icon}.webmanifest` };
+    const links = { icon: `icons/${icon}.svg`, 'apple-touch-icon': `icons/${icon}-180.png`, manifest: icon === 'glove' ? 'manifest.webmanifest' : `icons/${icon}.webmanifest` };
     for (const [rel, href] of Object.entries(links)) {
       const link = document.querySelector(`link[rel="${rel}"]`);
       if (link.getAttribute('href') !== href) link.setAttribute('href', href);

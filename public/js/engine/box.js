@@ -1,7 +1,5 @@
-// The other way to fight: both pick a move in secret and they land at the same moment.
-//
-// It shares its state with the poker fight (bout.js), so rounds, cards, corners and results
-// work the same; `t.style` is 'box'. Everything is plain JSON and can be saved at any point:
+// The fight: both pick a move in secret and they land at the same moment. Rounds, scorecards,
+// corners and results are in bout.js. Everything is plain JSON and can be saved at any point:
 //
 //   'idle'   -> call startExchange(t, moves); fighters the computer plays have already made up their minds
 //   'act'    -> waiting for the player; call exchange(t, moves)
@@ -30,7 +28,7 @@ const COUNTER = { slip: { power: 13, body: 5 }, block: { jab: 3 } };
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-/** How hard everyone hits: heavier men more. Measured so that knockouts come as often as in the poker fight, at every length. */
+/** How hard everyone hits: heavier men more. Measured so that knockouts come as often as in real boxing (STOPPED in bout.js), at every length. */
 export const forceFor = (power, amateur, rounds = 8) =>
   (amateur ? 1.22 : { light: 1.34, middle: 1.39, heavy: 1.46 }[power] + (rounds <= 4 ? 0.14 : rounds <= 6 ? 0.03 : 0));
 
@@ -155,7 +153,7 @@ function mood(t, damage, down) {
   });
 }
 
-/** The minute between rounds: health as in the poker fight, and your breath back. */
+/** The minute between rounds: some health and your breath back. */
 export function boxCorner(t, random = Math.random) {
   t.lastRound = { downs: [...t.downs], punches: t.players.map(p => [p.landed || 0, p.thrown || 0]) };
   for (const p of t.players) p.thrown = p.landed = 0;

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CHANGELOG, VERSION } from '../public/js/data/changelog.js';
-import { BACKS, FACES, TINTS } from '../public/js/data/decks.js';
 import { ICONS } from '../public/js/data/icons.js';
 import { THEMES } from '../public/js/data/themes.js';
 import { DEFAULTS, cleanPrefs } from '../public/js/prefs.js';
@@ -11,19 +10,16 @@ const file = p => new URL(`../${p}`, import.meta.url), text = p => readFileSync(
 
 test('settings from an older version carry over, and nonsense falls back', () => {
   assert.deepEqual(cleanPrefs(null), DEFAULTS);
-  const old = cleanPrefs({ sound: false, speed: 2.5, deck: '4color', chat: false });
-  assert.deepEqual([old.sound, old.speed, old.deckStyle, old.chat, old.theme], [false, 2.5, '4color', false, 'noir']);
-  assert.deepEqual(cleanPrefs({ theme: 'nope', fight: 'chess', cardFace: 7, cardBack: '"><b>', speed: 0, sound: 'yes' }), DEFAULTS);
-  const mine = { ...DEFAULTS, theme: 'sakura', fight: 'box', cardFace: FACES.at(-1).id, cardBack: BACKS.at(-1).id, backTint: 'teal', speed: 0.3, shotClock: true };
+  const old = cleanPrefs({ sound: false, speed: 2.5, deckStyle: '4color', fight: 'poker', icon: 'spade', chat: false });
+  assert.deepEqual([old.sound, old.speed, old.chat, old.theme, old.icon, 'fight' in old], [false, 2.5, false, 'noir', 'glove', false]);
+  assert.deepEqual(cleanPrefs({ theme: 'nope', icon: '"><b>', speed: 0, sound: 'yes' }), DEFAULTS);
+  const mine = { ...DEFAULTS, theme: 'sakura', icon: 'king', speed: 0.3, shotClock: true };
   assert.deepEqual(cleanPrefs(mine), mine);
 });
 
-test('every theme, face, back and tint has its styles and picture', () => {
-  const themes = text('public/css/themes.css'), cards = text('public/css/cards.css');
+test('every theme has its styles', () => {
+  const themes = text('public/css/themes.css');
   for (const t of THEMES) assert.ok(themes.includes(`[data-theme="${t.id}"]`), t.id);
-  for (const f of FACES) if (f.id !== 'classic') assert.ok(cards.includes(`.f-${f.id}`), f.id);
-  for (const b of BACKS) if (b.id !== 'theme') assert.ok(cards.includes(`.b-${b.id} `) && existsSync(file(`public/cards/${b.id}.svg`)), b.id);
-  for (const x of TINTS) if (x.id !== 'own') assert.ok(cards.includes(`.tint-${x.id} `), x.id);
 });
 
 test('the version shown is the one in package.json, newest first', () => {
@@ -34,7 +30,7 @@ test('the version shown is the one in package.json, newest first', () => {
 });
 
 test('every app icon has its picture, home screen sizes and manifest', () => {
-  assert.equal(new Set(ICONS.map(x => x.id)).size, 21);
+  assert.equal(new Set(ICONS.map(x => x.id)).size, 13);
   for (const { id } of ICONS) {
     assert.ok(text(`public/icons/${id}.svg`).startsWith('<svg'), id);
     for (const n of [180, 192, 512]) {
