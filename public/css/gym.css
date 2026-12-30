@@ -134,3 +134,8 @@ select.field { appearance: none; -webkit-appearance: none; font: 500 16px var(--
 .move.up, .table-row .move.up { color: var(--good); }
 .move.down, .table-row .move.down { color: var(--bad); }
 .nowrap { white-space: nowrap; }
+
+/* App icons, rounded the way a phone does it. */
+.app-icon { display: block; width: 72px; height: 72px; border-radius: 22.5%; }
+.looks .app-icon { width: 52px; height: 52px; }
+

@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CHANGELOG, VERSION } from '../public/js/data/changelog.js';
 import { BACKS, FACES, TINTS } from '../public/js/data/decks.js';
+import { ICONS } from '../public/js/data/icons.js';
 import { THEMES } from '../public/js/data/themes.js';
 import { DEFAULTS, cleanPrefs } from '../public/js/prefs.js';
 
@@ -30,4 +31,19 @@ test('the version shown is the one in package.json, newest first', () => {
   const n = v => v.split('.').reduce((s, x) => s * 1000 + Number(x), 0);
   assert.deepEqual(CHANGELOG.map(r => r.version), CHANGELOG.map(r => r.version).sort((a, b) => n(b) - n(a)));
   for (const r of CHANGELOG) assert.ok(r.title && r.changes.length && !Number.isNaN(Date.parse(r.date)));
+});
+
+test('every app icon has its picture, home screen sizes and manifest', () => {
+  assert.equal(new Set(ICONS.map(x => x.id)).size, 21);
+  for (const { id } of ICONS) {
+    assert.ok(text(`public/icons/${id}.svg`).startsWith('<svg'), id);
+    for (const n of [180, 192, 512]) {
+      const png = readFileSync(file(`public/icons/${id}-${n}.png`));
+      assert.deepEqual([png.toString('latin1', 1, 4), png.readUInt32BE(16), png.readUInt32BE(20)], ['PNG', n, n], `${id} ${n}`);
+    }
+    const m = JSON.parse(text(`public/icons/${id}.webmanifest`));
+    assert.equal(m.start_url, '../');
+    for (const i of m.icons) assert.ok(existsSync(file(`public/icons/${i.src}`)), i.src);
+  }
+  for (const i of JSON.parse(text('public/manifest.webmanifest')).icons) assert.ok(existsSync(file(`public/${i.src}`)), i.src);
 });
