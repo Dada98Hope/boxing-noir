@@ -59,6 +59,15 @@ export const weekOf = week => ((week % YEAR) + YEAR) % YEAR + 1;
 export const dateText = week => `Week ${weekOf(week)}, ${yearOf(week)}`;
 export const canTurnPro = c => !c.pro && !c.retired && !c.fight && age(c) >= PRO_AGE;
 export const rankOf = c => (c.pro ? ranking(c.world, c.me).indexOf(c.me) + 1 : 0);
+/** Weeks the arrows in the rankings look back. */
+export const MOVE_WEEKS = 4;
+/** Places gained (+) or lost (−) lately by the man now at `rank`; 'new' if he wasn't ranked, 0 if nobody kept track. */
+export function movedOf(c, id, rank) {
+  const old = c.ranks?.[0];
+  if (!Array.isArray(old)) return 0;
+  const was = old.indexOf(id) + 1;
+  return was ? was - rank : 'new';
+}
 export const beltsOf = (c, id = ME) => Object.keys(TITLES).filter(k => c.world.champs[k] === id);
 export const topStamina = c => clamp(100 - Math.max(0, age(c) - 33) * 6, 40, 100);
 export const wages = c => Object.entries(STAFF).reduce((s, [k, v]) => s + v.wage[c.staff[k]], 0);
@@ -149,7 +158,7 @@ export function refreshOffers(c, random = Math.random) {
     offers.length = Math.min(offers.length, 4);
     return true;
   };
-  shot('world', rank <= 6 && streak >= SHOT_STREAK.world && r() < (rank <= 2 ? 0.9 : 0.5))
+  shot('world', rank <= 7 && streak >= SHOT_STREAK.world && r() < (rank <= 3 ? 0.9 : 0.5))
     || shot('cont', c.me.pts >= 1480 && streak >= SHOT_STREAK.cont && !mine.includes('world') && r() < 0.6)
     || shot('nat', c.me.pts >= 1280 && streak >= SHOT_STREAK.nat && c.me.w >= 6 && !mine.length && r() < 0.6);
 }
@@ -245,7 +254,10 @@ function passWeek(c, random, out = []) {
   c.week++;
   // Whoever is on your offer list waits for your answer, unless he has a belt of his own to defend.
   const busy = c.fight ? [c.fight.foe] : c.offers.map(o => o.foe).filter(id => !beltsOf(c, id).length);
+  c.ranks ||= [ranking(c.world, c.pro ? c.me : null).map(f => f.id)]; // careers from before 1.6.0 start here
   worldWeek(c.world, { week: c.week, country: c.me.country, busy, random });
+  c.ranks.push(ranking(c.world, c.pro ? c.me : null).map(f => f.id));
+  c.ranks = c.ranks.slice(-MOVE_WEEKS - 1); // this week's and the four before it
   if (age(c) >= LAST_AGE && !c.fight) return retire(c);
   // The phone rings off: he retired, turned professional or lost the belt you were offered.
   c.offers = c.offers.filter(o => stands(c, o));

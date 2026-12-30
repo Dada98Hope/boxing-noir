@@ -2,6 +2,14 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '1.6.0', date: '2026-12-30', title: 'Champions on top',
+    changes: [
+      'The world champion is always ranked number 1. A continental champion is never below 10, a national one never below 20.',
+      'Title fights move champions and challengers further in the rankings, and fading champions lose their belts sooner.',
+      'Green and red arrows show how many places everyone gained or lost in the last four weeks, you included.'
+    ]
+  },
+  {
     version: '1.5.0', date: '2026-12-30', title: 'Only pain',
     changes: [
       'Health only goes down in a fight. Win a hand and the other man is hurt, but you don’t get healthier.',

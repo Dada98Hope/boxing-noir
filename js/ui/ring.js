@@ -8,7 +8,7 @@ import { decide, thinkTime } from '../engine/bot.js';
 import { act, allInWord, corner, dealStreet, health, legal, LIMIT, retire, ropes, roundNet, settle, startHand, totals } from '../engine/bout.js';
 import { RANK_PLURAL, RANK_STR, bestHand, equities, handRank } from '../engine/cards.js';
 import { cardBack, cardFace } from './cardView.js';
-import { belt, $, ICON, brief, chipCard, esc, faceOf, plural, setHTML, signed, toast } from './dom.js';
+import { belt, $, ICON, brief, chipCard, esc, faceOf, moved, plural, setHTML, signed, toast } from './dom.js';
 import { confirm, openGym, openRules } from './gym.js';
 import { openSettings } from './settings.js';
 import { closeSheet, isSheetOpen, openSheet } from './sheet.js';
@@ -585,7 +585,7 @@ async function finish(id) {
       ${out.lost.map(b => `<div class="message">${belt(b)}You lost the ${TITLES[b].toLowerCase()} title.</div>`).join('')}
       ${medal ? `<div class="message">${medal} at the ${out.cup}</div>` : out.next ? `<div class="message">Through to the ${out.next.toLowerCase()}, next week.</div>` : out.cup ? `<div class="message">Out of the ${out.cup}.</div>` : ''}
       ${out.banned ? `<div class="message">Doctor’s orders: no fights or sparring for ${plural(out.banned, 'week')}.</div>` : ''}
-      <div class="facts"><div><b>${c().me.w}–${c().me.l}${c().me.d ? `–${c().me.d}` : ''}</b><span>Record, ${c().me.ko} KO</span></div><div><b>${out.purse ? brief(out.purse) : '–'}</b><span>Purse</span></div><div><b>${c().pro ? `#${out.rank}` : signed(out.pts - out.ptsBefore)}</b><span>${c().pro ? (out.rankBefore !== out.rank ? `Ranking, was #${out.rankBefore}` : 'Ranking') : 'Rating'}</span></div></div>
+      <div class="facts"><div><b>${c().me.w}–${c().me.l}${c().me.d ? `–${c().me.d}` : ''}</b><span>Record, ${c().me.ko} KO</span></div><div><b>${out.purse ? brief(out.purse) : '–'}</b><span>Purse</span></div><div><b>${c().pro ? `#${out.rank} ${moved(out.rankBefore - out.rank)}` : signed(out.pts - out.ptsBefore)}</b><span>${c().pro ? (out.rankBefore !== out.rank ? `Ranking, was #${out.rankBefore}` : 'Ranking') : 'Rating'}</span></div></div>
       ${t.cards.length ? card : ''}
       <button class="btn primary pinned" data-do="home">Back to the gym</button>`,
     on: { home: () => leave() }
