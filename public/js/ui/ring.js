@@ -353,7 +353,7 @@ function openCorner() {
   const i = t.cards.length - 1, [x, y] = t.cards[i];
   const talk = esc(cards() ? boxAdvice(t, cardTips(t)) : boxAdvice(t)), across = acrossHtml(t, foe);
   draw();
-  const col = (f, p) => `<div><div class="face ${sideOf(p.id)}">${faceOf(f, c().week, { health: p.stack, side: sideOf(p.id) })}</div><b>${p.id ? esc(foe.last) : 'You'}</b><div class="big tabular">${p.stack}</div><b class="up tabular">+${t.rest[p.id]}</b><span class="muted tabular">Stamina ${p.gas}</span></div>`;
+  const col = (f, p) => `<div><div class="face ${sideOf(p.id)}">${faceOf(f, c().week, { health: p.stack, side: sideOf(p.id) })}</div><b>${p.id ? esc(foe.last) : 'You'}</b><div class="big tabular">${p.stack}</div><b class="up tabular">+${t.rest[p.id]}</b><span class="muted tabular">Stamina ${p.gas}${t.breath ? ` <span class="up">+${t.breath[p.id]}</span>` : ''}</span></div>`;
   openSheet({
     title: `Round ${i + 1}: ${x > y ? 'yours' : x < y ? 'his' : 'even'}, ${x}–${y}`, locked: true,
     render: () => `<div class="duel">${col(c().me, hero())}${col(foe, him())}</div>

@@ -7,6 +7,9 @@ export const DECK = 12;            // cards in each of your two decks
 export const HAND = 3;
 const POOL = { atk: ATTACKS, def: DEFENCES };
 
+/** How much roadwork a man of this level has done, 0 to 5. */
+export const windOf = level => Math.max(1, Math.round(level * 5));
+
 /** How common each tier is at a level from 0 (a beginner) to 1 (world class). */
 export const tierOdds = level => [0, Math.max(0.25, 1.15 - level), 0.3 + level * 0.8, Math.max(0.02, level * 1.15 - 0.2)];
 

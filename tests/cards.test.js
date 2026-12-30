@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ANGLES, ATTACKS, DEFENCES, EFFECTS, HIS_EFFECTS, cardOf } from '../public/js/data/fightcards.js';
 import { TALK } from '../public/js/data/cardtalk.js';
-import { attacker, cardCorner, createCards, playTurn, playable, startTurn } from '../public/js/engine/cardfight.js';
+import { attacker, breathFor, cardCorner, createCards, playTurn, playable, startTurn } from '../public/js/engine/cardfight.js';
 import { chooseCard } from '../public/js/engine/cardbot.js';
 import { BASICS, DECK, coachPick, complete, deckFor } from '../public/js/engine/deck.js';
 import { STOPPED } from '../public/js/engine/bout.js';
@@ -78,6 +78,22 @@ test('knockouts come as often as in real boxing', () => {
     const want = STOPPED[amateur ? 'amateur' : power];
     assert.ok(Math.abs(ko / n - want) < 0.11, `${power} ${rounds}: ${ko / n}, want ${want}`);
   }
+});
+
+test('each break gives back less, roadwork helps, and amateurs get the least', () => {
+  for (const wind of [0, 1, 3, 5]) for (let gap = 1; gap < 11; gap++) {
+    const now = breathFor(wind, gap, false), next = breathFor(wind, gap + 1, false);
+    assert.ok(next < now || now === 4, `${wind} ${gap}`);
+    assert.ok(breathFor(wind, gap, true) < now || now === 4);
+  }
+  assert.ok(breathFor(5, 11, false) - breathFor(0, 11, false) > breathFor(5, 1, false) - breathFor(0, 1, false), 'it counts most late');
+  const rate = wind => { let w = 0; for (let i = 0; i < 300; i++) if (playCards({ fighters: [{ ...hero, wind }, { ...carrying(someone(), 0.15), wind: 3 }], rounds: 12, power: 'middle', scouted: 2 }, WAYS['reads him']).outcome.winner === 0) w++; return w / 300; };
+  assert.ok(rate(5) > rate(0) + 0.06, 'a camp full of roadwork wins long fights');
+  const old = createCards({ fighters: [hero, carrying(someone())], rounds: 4, power: 'light' });
+  old.players.forEach(p => { delete p.wind; p.gas = 40; });
+  old.phase = 'corner'; // a fight saved before this
+  cardCorner(old);
+  assert.ok(old.players.every(p => p.gas > 40 && Number.isInteger(p.gas)));
 });
 
 test('camp: sparring teaches, film reveals, the deck is yours, and the fight counts', () => {

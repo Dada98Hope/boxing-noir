@@ -5,10 +5,10 @@
 import { ATTACKS, DEFENCES, cardOf } from '../public/js/data/fightcards.js';
 import { cardCorner, createCards, playTurn, playable, sideOf, startTurn } from '../public/js/engine/cardfight.js';
 import { chooseCard, rateCards } from '../public/js/engine/cardbot.js';
-import { BASICS, coachPick, deckFor } from '../public/js/engine/deck.js';
+import { BASICS, coachPick, deckFor, windOf } from '../public/js/engine/deck.js';
 import { someone } from './balance.js';
 
-export const carrying = (f, level = 0.4) => ({ ...f, deck: deckFor(f.trait, level, f.name) });
+export const carrying = (f, level = 0.4) => ({ ...f, wind: windOf(level), deck: deckFor(f.trait, level, f.name) });
 
 /** @param {(t, read) => string} [hero] picks seat 0's card; without it the computer plays both */
 export function playCards(o, hero = null) {

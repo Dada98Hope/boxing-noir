@@ -107,7 +107,7 @@ function weekBox() {
   const seen = fight ? c().scouted[fight.foe] || 0 : 0;
   return `<section class="card-box"><h3><b>${dateText(c().week)}</b>one action a week</h3>
     <div class="meters">${meter('Stamina', stamina, 'var(--good)')}${meter('Sharpness', sharp, 'var(--blue)')}${meter('Fatigue', fatigue, fatigue > 40 ? 'var(--bad)' : 'var(--text-2)')}</div>
-    <div class="acts">${act('road', 'Roadwork', 'Stamina: more health each rest')}${act('spar', 'Sparring', c().week < c().banned ? `Doctor’s orders: not for ${plural(c().banned - c().week, 'week')}` : app.cfg.fight === 'cards' ? 'Sharpness, and a new card' : 'Sharpness: more health at the bell')}
+    <div class="acts">${act('road', 'Roadwork', app.cfg.fight === 'cards' ? 'Stamina: stay fresh in the late rounds' : 'Stamina: more health each rest')}${act('spar', 'Sparring', c().week < c().banned ? `Doctor’s orders: not for ${plural(c().banned - c().week, 'week')}` : app.cfg.fight === 'cards' ? 'Sharpness, and a new card' : 'Sharpness: more health at the bell')}
       ${act('film', 'Study film', fight ? (seen >= 4 ? 'You know all there is' : app.cfg.fight === 'cards' ? `See ${FILM_CARDS * (1 + c().staff.scout)} more of his cards` : `Learn how ${esc(foeOf(c()).last)} boxes`) : 'Needs a signed fight')}${act('rest', 'Rest', 'Less fatigue')}
       ${act('work', 'Work a job', `Earn ${cash(JOB_PAY)}`, 'wide')}</div></section>`;
 }
