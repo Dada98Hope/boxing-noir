@@ -3,10 +3,12 @@ import { ICONS } from './data/icons.js';
 import { THEMES } from './data/themes.js';
 
 export const SPEEDS = [0.3, 0.5, 0.7, 1, 1.5, 2.5];
-export const DEFAULTS = { hints: true, theme: 'noir', icon: 'glove', speed: 1, sound: true, ambience: true, chat: true, shotClock: false };
+/** The two ways to fight. */
+export const FIGHTS = [['box', 'Secret moves'], ['cards', 'Cards']];
+export const DEFAULTS = { fight: 'box', hints: true, theme: 'noir', icon: 'glove', speed: 1, sound: true, ambience: true, chat: true, shotClock: false };
 
 const ids = list => list.map(x => x.id);
-const CHOICES = { theme: ids(THEMES), icon: ids(ICONS), speed: SPEEDS };
+const CHOICES = { fight: FIGHTS.map(x => x[0]), theme: ids(THEMES), icon: ids(ICONS), speed: SPEEDS };
 
 /** Whatever was stored, as settings the game can use. Anything unknown goes back to its default. */
 export function cleanPrefs(raw) {

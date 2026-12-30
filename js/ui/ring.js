@@ -6,6 +6,9 @@ import { LINES } from '../data/lines.js';
 import { retire, roundNet, totals } from '../engine/bout.js';
 import { boxCorner, exchange, startExchange } from '../engine/box.js';
 import { plan, remember } from '../engine/boxbot.js';
+import { cardCorner, playTurn, startTurn } from '../engine/cardfight.js';
+import { chooseCard } from '../engine/cardbot.js';
+import { cardCall, cardClash, cardGuide, cardPrompt, cardTips, handHtml, hisCards } from './cards.js';
 import { acrossHtml, boxAdvice, clash, countText, describe, dockHtml, foeFacts, guideHtml, introHtml, line, roundLine, tellHtml, upText } from './boxing.js';
 import { belt, beltPics, $, ICON, brief, esc, faceOf, moved, plural, setHTML, signed, toast } from './dom.js';
 import { confirm, openGym, openRules } from './gym.js';
@@ -24,6 +27,8 @@ const c = () => app.career;
 const sideOf = seat => (seat === (t.red ?? 0) ? 'red' : 'blue'); // your corner depends on the rankings
 const hero = () => t.players[0];
 const him = () => t.players[1];
+const cards = () => t.style === 'cards';
+const BRAINS = [null, chooseCard];
 const ahead = net => (net > 0 ? `${net} up` : net < 0 ? `${-net} down` : 'level');
 const still = () => document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -49,6 +54,8 @@ export function openRing(entrance = false) {
   for (const [id, seat] of [['corner-you', 0], ['corner-foe', 1]]) for (const x of ['red', 'blue']) $(id).classList.toggle(x, sideOf(seat) === x);
   $('arena').querySelector('.canvas').classList.toggle('swap', sideOf(0) === 'blue');
   $('ring').classList.remove('in-trouble');
+  $('ring').classList.toggle('with-cards', cards());
+  $('guide-btn').textContent = cards() ? 'How cards work' : 'What beats what?';
   feed('');
   $('start').hidden = $('gym').hidden = true;
   $('ring').hidden = false;
@@ -79,10 +86,10 @@ function openTape() {
   openSheet({
     title: fight.event, locked: true,
     render: () => `<div class="duel">${side(c().me, hero())}${side(foe, him())}</div>
-      ${intro}<p class="hint" style="text-align:center">${t.rounds} rounds of ${t.hands} exchanges · ${esc(fight.venue)}</p>
+      ${intro}<p class="hint" style="text-align:center">${t.rounds} rounds of ${t.hands} ${cards() ? 'turns' : 'exchanges'} · ${esc(fight.venue)}</p>
       ${app.cfg.chat ? `<p class="quote" style="text-align:center">${esc(quote)}</p>` : ''}
       <button class="btn primary" data-do="go">Touch gloves</button>`,
-    on: { go: () => { closeSheet(); sfx.bell(1); loop(); } }
+    on: { go: () => { closeSheet(); sfx.bell(1); if (cards() && !c().cards.told) { c().cards.told = true; app.save(); openGuide(); } loop(); } }
   });
 }
 
@@ -102,31 +109,36 @@ function wait(ms, id) {
   });
 }
 
-/** Both choose in secret, both land at once. */
+/** Both choose in secret, both land at once: a move, or a card. */
 async function loop() {
   const id = ++run;
   while (id === run) {
     if (t.between) return openCorner();
     if (t.phase === 'act') {
-      feed(tellHtml(t, foe));
+      feed(cards() ? cardPrompt(t, foe) : tellHtml(t, foe));
       if (hero().stack <= 25) sfx.heartbeat(2);
       if (t.hand === t.hands) sfx.clapper();
       navigator.vibrate?.(15);
       const move = await new Promise(resolve => { answer = resolve; startClock(id); draw(); });
       stopClock();
       if (id !== run) return;
-      const before = t.players.map(p => p.prev?.move), r = exchange(t, move);
-      remember(t, before);
+      let r;
+      if (cards()) r = playTurn(t, move, BRAINS);
+      else {
+        const before = t.players.map(p => p.prev?.move);
+        r = exchange(t, move);
+        remember(t, before);
+      }
       app.save();
       if (!await blows(id, r)) return;
     } else if (t.outcome) return finish(id);
     else if (t.phase === 'corner') {
-      boxCorner(t);
+      (cards() ? cardCorner : boxCorner)(t);
       t.between = true;
       app.save();
     } else {
       if (t.hand === 0 && !await roundCard(id)) return;
-      startExchange(t, [null, plan(t, 1)]);
+      if (cards()) startTurn(t, BRAINS); else startExchange(t, [null, plan(t, 1)]);
       app.save();
     }
   }
@@ -149,13 +161,14 @@ async function roundCard(id) {
 /** Show what both threw and who felt it. Returns false if the loop was cancelled. */
 async function blows(id, r) {
   draw();
-  feed(describe(t, foe));
+  feed(cards() ? cardCall(t, foe) : describe(t, foe));
   if (!r.damage[0] && !r.damage[1]) sfx.miss();
-  r.damage.forEach((d, seat) => { if (d) hit(seat, d, Math.min(1, d / 34)); });
+  r.damage.forEach((d, seat) => { if (d) hit(seat, d, Math.min(1, d / (cards() ? 20 : 34))); });
   const worst = Math.max(...r.damage);
-  if (worst >= 16) sfx.roar(Math.min(1, worst / 34));
-  if (r.down >= 0 || worst >= 17 && Math.random() < 0.6 || worst >= 10 && Math.random() < 0.15) say(LINES[foe.temper][r.hurt === 1 ? 'hurt' : 'hit'], 500);
-  if (!await wait(r.down >= 0 ? 1000 : worst || r.feint ? 1500 : 1000, id)) return false;
+  const loud = cards() ? 11 : 16;
+  if (worst >= loud) sfx.roar(Math.min(1, worst / loud / 2));
+  if (r.down >= 0 || worst > loud && Math.random() < 0.6 || worst >= loud * 0.6 && Math.random() < 0.15) say(LINES[foe.temper][r.hurt === 1 ? 'hurt' : 'hit'], 500);
+  if (!await wait(r.down >= 0 ? 1000 : worst || r.feint || cards() ? 1500 : 1000, id)) return false;
   if (r.down >= 0 && !await count(id, r.down, r.ko)) return false;
   if (!r.bell) return id === run;
   sfx.bell(t.outcome ? 3 : 1);
@@ -204,7 +217,7 @@ function startClock(id) {
     if (isSheetOpen() || document.hidden) return;
     if (--clock <= 0) {
       toast('Out of time: you cover up');
-      return choose('block');
+      return choose(cards() ? 'rest' : 'block');
     }
     if (clock <= 5) sfx.tick();
     const el = $('corner-you').querySelector('.clock'); // only this, so nothing around it moves
@@ -239,9 +252,9 @@ const feed = html => setHTML($('feed'), html);
 function drawChrome() {
   setHTML($('btn-sound'), app.cfg.sound ? ICON.sound : ICON.mute);
   const done = t.phase === 'idle' || t.phase === 'corner' ? t.hand : t.hand - 1;
-  setHTML($('bar-info'), `<b>Round ${t.round} of ${t.rounds}</b><div class="pips" role="img" aria-label="Exchange ${t.hand} of ${t.hands}">${Array.from({ length: t.hands }, (_, i) => `<i class="${i < done ? 'done' : i === done ? 'now' : ''}"></i>`).join('')}</div>`);
+  setHTML($('bar-info'), `<b>Round ${t.round} of ${t.rounds}</b><div class="pips" role="img" aria-label="${cards() ? 'Turn' : 'Exchange'} ${t.hand} of ${t.hands}">${Array.from({ length: t.hands }, (_, i) => `<i class="${i < done ? 'done' : i === done ? 'now' : ''}"></i>`).join('')}</div>`);
   const [a, b] = totals(t);
-  setHTML($('btn-score'), `<b class="tabular">${t.cards.length ? `${a}–${b}` : '0–0'}</b>Cards`);
+  setHTML($('btn-score'), `<b class="tabular">${t.cards.length ? `${a}–${b}` : '0–0'}</b>${cards() ? 'Score' : 'Cards'}`);
 }
 
 function draw() {
@@ -250,8 +263,9 @@ function draw() {
   drawFighter($('corner-you'), hero(), c().me);
   drawFighter($('corner-foe'), him(), foe);
   $('ring').classList.toggle('in-trouble', hero().stack <= 25 && !t.outcome);
-  setHTML($('board'), clash(t, foe));
-  setHTML($('dock'), dockHtml(t, t.phase === 'act' && !!answer));
+  setHTML($('board'), cards() ? cardClash(t, foe) : clash(t, foe));
+  const ready = t.phase === 'act' && !!answer;
+  setHTML($('dock'), cards() ? handHtml(t, ready) : dockHtml(t, ready));
 }
 
 function drawFighter(el, p, f) {
@@ -337,7 +351,7 @@ const scorecard = () => {
 
 function openCorner() {
   const i = t.cards.length - 1, [x, y] = t.cards[i];
-  const talk = esc(boxAdvice(t)), across = acrossHtml(t, foe);
+  const talk = esc(cards() ? boxAdvice(t, cardTips(t)) : boxAdvice(t)), across = acrossHtml(t, foe);
   draw();
   const col = (f, p) => `<div><div class="face ${sideOf(p.id)}">${faceOf(f, c().week, { health: p.stack, side: sideOf(p.id) })}</div><b>${p.id ? esc(foe.last) : 'You'}</b><div class="big tabular">${p.stack}</div><b class="up tabular">+${t.rest[p.id]}</b><span class="muted tabular">Stamina ${p.gas}</span></div>`;
   openSheet({
@@ -387,23 +401,23 @@ function openScore() {
 }
 
 function openFoe() {
-  const p = him(), known = scoutReport(foe, c().scouted[foe.id] || 0);
+  const p = him(), known = scoutReport(foe, c().scouted[foe.id] || 0).slice(0, cards() ? 2 : 4);
   const mood = p.tilt >= 55 ? 'Rattled' : p.confidence >= 72 ? 'Confident' : p.confidence <= 32 ? 'Doubting himself' : 'Composed';
   openSheet({
     title: fullName(foe),
-    render: () => `<div class="message">${mood}. Stamina ${p.gas}.</div>${foeFacts(t)}
-      <div class="film stack">${known.map(x => `<div><b>${x.title}</b>${x.text ? `<p>${esc(x.text)}</p>` : `<div class="facts">${x.stats.map(([k, v]) => `<div><b class="tabular">${v}</b><span>${k}</span></div>`).join('')}</div>`}</div>`).join('') || '<p class="hint">You didn’t study any film of him.</p>'}</div>`
+    render: () => `<div class="message">${mood}. Stamina ${p.gas}.</div>${cards() ? '' : foeFacts(t)}
+      <div class="film stack">${known.map(x => `<div><b>${x.title}</b>${x.text ? `<p>${esc(x.text)}</p>` : `<div class="facts">${x.stats.map(([k, v]) => `<div><b class="tabular">${v}</b><span>${k}</span></div>`).join('')}</div>`}</div>`).join('') || '<p class="hint">You didn’t study any film of him.</p>'}</div>${cards() ? hisCards(c(), foe, t) : ''}`
   });
 }
 
-const openGuide = () => openSheet({ title: 'What beats what', render: () => `<p class="hint">You both choose at once. Guess what he’ll do and pick the move that beats it.</p>${guideHtml()}` });
+const openGuide = () => (cards() ? openSheet({ title: 'How cards work', render: () => `${cardGuide()}<button class="btn primary pinned" data-close>Got it</button>` }) : openSheet({ title: 'What beats what', render: () => `<p class="hint">You both choose at once. Guess what he’ll do and pick the move that beats it.</p>${guideHtml()}` }));
 
 function openMenu() {
   openSheet({
     title: 'Fight menu',
     render: () => `<button class="btn" data-do="settings">Settings</button><button class="btn" data-do="log">Fight log</button><button class="btn" data-do="rules">The rules</button><button class="btn" data-do="out">Back to main menu</button><p class="hint" style="text-align:center">The fight is saved. You can go on from here later.</p><button class="btn danger" data-do="towel">Throw in the towel</button>`,
     on: {
-      settings: () => openSettings({ back: openMenu, changed }), rules: () => openRules(), out: () => leave(openStart),
+      settings: () => openSettings({ back: openMenu, changed }), rules: () => openRules(t.style), out: () => leave(openStart),
       log: () => openSheet({ title: 'Fight log', render: () => `<div class="list">${t.log.slice().reverse().map(l => `<div class="${l.startsWith('—') ? 'hand-rule' : ''}">${esc(l)}</div>`).join('')}</div>` }),
       towel: () => confirm('Throw in the towel?', 'It counts as a stoppage loss.', 'Give up', () => { retire(t); app.save(); answer = null; finish(++run); })
     }

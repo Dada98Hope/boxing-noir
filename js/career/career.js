@@ -3,10 +3,13 @@
 import { divisionOf } from '../data/divisions.js';
 import { NATIONS } from '../data/nations.js';
 import { createBoxing, punchOf } from '../engine/box.js';
+import { createCards } from '../engine/cardfight.js';
 import { feints, habitPull } from '../engine/boxbot.js';
 import { ANSWER, CRAFT, MOVES, MOVE_NAMES, habitText, planText } from '../data/ringcraft.js';
+import { earnPick, firstCards, foeCondition, foeDeck, myDeck } from './camp.js';
 import { ME, ORGS, TITLES, YEAR, ageOf, byId, createWorld, crown, eligible, expected, foundOrgs, fullName, idOf, isUndisputed, isWorld, logFight, news, openReign, orgsIn, ranking, titleWords, worldBelts, rested, roundsFor, sendHome, seqOf, traitFor, vacate, worldWeek } from './world.js';
 
+export { foeCondition };
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const pick = (a, r) => a[Math.floor(r() * a.length)];
 
@@ -49,6 +52,7 @@ export function createCareer({ first, last, nick, country, division, look, rando
     offers: [], fight: null, cup: null, medals: [], history: [], reigns: [], best: 0,
     world: createWorld({ country, division, random }), bout: null
   };
+  firstCards(c, random);
   refreshOffers(c, random);
   return c;
 }
@@ -80,12 +84,6 @@ export const isFightWeek = c => !!c.fight && c.week >= c.fight.week;
 export function condition(c) {
   const sharp = Math.round((c.sharp - 50) / 5), tired = Math.round(Math.max(0, c.fatigue - 40) / 3);
   return { sharp, tired, health: 100 + sharp - tired, stamina: Math.floor(c.stamina / 20), cutman: c.staff.cutman, corner: Math.floor(c.stamina / 20) + c.staff.cutman };
-}
-
-/** Opponents have camps too, better ones the higher you go. */
-export function foeCondition(f, short = false) {
-  const level = f.pro ? clamp((f.pts - 950) / 1050, 0, 1) : clamp((f.pts - 950) / 700, 0, 0.5);
-  return { health: Math.round(97 + level * 11) - (short ? 4 : 0), corner: Math.round(1 + level * 5) - (short ? 1 : 0), level };
 }
 
 /* ------------------------------------------------------------------- offers */
@@ -241,7 +239,7 @@ export function spendWeek(c, action, random = Math.random) {
   c.sharp -= 2.5;
   c.fatigue -= 6;
   if (action === 'road') { c.stamina += gain(19, c.stamina, topStamina(c)); c.fatigue += 17; }
-  if (action === 'spar') { c.sharp += gain(23, c.sharp, 100); c.fatigue += 21; }
+  if (action === 'spar') { c.sharp += gain(23, c.sharp, 100); c.fatigue += 21; earnPick(c, random); }
   if (action === 'rest') c.fatigue -= 32;
   if (action === 'work') { c.money += JOB_PAY; c.fatigue += 12; out.push(`Earned $${JOB_PAY}`); }
   if (action === 'film') {
@@ -329,16 +327,17 @@ export function redCorner(c, random = Math.random) {
   return rated.indexOf(c.me) < rated.findIndex(f => f.id === c.fight.foe) ? 0 : 1;
 }
 
-/** Ring walk: turn both camps into a bout. */
-export function openBout(c, random = Math.random) {
+/** Ring walk: turn both camps into a bout. `style` is how you fight it: 'box' or 'cards'. */
+export function openBout(c, random = Math.random, style = 'box') {
   const f = foeOf(c), mine = condition(c), his = foeCondition(f, c.fight.short || (c.fight.weeks <= 1 && !c.fight.cup));
   const trait = traitFor(f);
   // Better opponents have watched your fights before the first bell.
   const studied = Math.round((c.met[f.id] || 0) + (c.pro ? his.level * trait.iq * 45 : 0));
-  c.bout = createBoxing({
+  const cards = style === 'cards';
+  c.bout = (cards ? createCards : createBoxing)({
     fighters: [
-      { name: c.me.last, isHero: true, health: mine.health, corner: mine.corner },
-      { name: f.last, ref: f.id, trait, health: his.health, corner: his.corner, met: studied }
+      { name: c.me.last, isHero: true, health: mine.health, corner: mine.corner, deck: cards && myDeck(c, f) },
+      { name: f.last, deck: cards && foeDeck(c, f), ref: f.id, trait, health: his.health, corner: his.corner, met: studied }
     ],
     rounds: c.fight.rounds, power: divisionOf(c.division).power, amateur: !c.pro, history: { ...c.moves }, scouted: c.scouted[f.id] || 0
   });
@@ -398,7 +397,7 @@ export function closeBout(c, random = Math.random) {
   if (out.lost.some(isWorld)) for (const t of ['nat', 'cont']) if (c.world.champs[t] === f.id) vacate(c.world, t, c.week); // he has moved up
 
   c.history.unshift({ week: c.week, foe: f.id, name: fullName(f), country: f.country, result, method: o.method, round: o.round, rounds: t.rounds, totals: o.totals, event: fight.event, purse: fight.purse, pro: c.pro, titles: fight.titles });
-  for (const [m, n] of Object.entries(t.players[0].did)) c.moves[m] = (c.moves[m] || 0) + n;
+  if (t.style === 'box') for (const [m, n] of Object.entries(t.players[0].did)) c.moves[m] = (c.moves[m] || 0) + n;
   c.met[f.id] = (c.met[f.id] || 0) + t.handNum;
   c.fatigue = clamp(c.fatigue + 12 + t.round * 3, 0, 100);
   c.sharp = clamp(c.sharp - 4, 0, 100);
@@ -466,17 +465,19 @@ export function upgrade(c, random = Math.random) {
   if (!c.world.past) givePast(c, random);
   if ('world' in c.world.champs) splitTitle(c);
   if (pokerLeft(c)) endPoker(c);
+  if (!c.cards) firstCards(c, random);
   return c;
 }
 /** Whether a career still has to be brought up to date. */
-export const outdated = c => !c.world.past || 'world' in c.world.champs || pokerLeft(c);
+export const outdated = c => !c.world.past || 'world' in c.world.champs || pokerLeft(c) || !c.cards;
 
+const STYLES = ['box', 'cards'];
 /** Fights were poker once. One that was under way starts again as boxing; one that was already over still counts. */
-const pokerLeft = c => !c.moves || (!!c.bout && c.bout.style !== 'box');
+const pokerLeft = c => !c.moves || (!!c.bout && !STYLES.includes(c.bout.style));
 function endPoker(c) {
   c.moves ||= {};
   delete c.tend;
-  if (!c.bout || c.bout.style === 'box') return;
+  if (!c.bout || STYLES.includes(c.bout.style)) return;
   if (!c.bout.outcome) c.bout = null;
   else {
     c.bout.style = 'box';

@@ -8,7 +8,7 @@
 // Punches wear the other man down, and big ones tire whoever throws them. A tired fighter hits
 // softer and gets hurt more. With no health left you go down, and may still beat the count.
 import { MOVES } from '../data/ringcraft.js';
-import { corner, createBout, endRound, pushLog } from './bout.js';
+import { corner, createBout, endRound, pushLog, totals } from './bout.js';
 
 export const EXCHANGES = 6;        // in a round
 export const CLINCHES = 2;         // the referee allows this many a round
@@ -132,11 +132,15 @@ export function exchange(t, hero, random = Math.random) {
   if (t.hand === 1) pushLog(t, `— Round ${t.round} —`);
   pushLog(t, `${t.players.map((p, i) => `${p.name} ${NAMES[moves[i]]}${damage[1 - i] ? ` (${damage[1 - i]})` : ''}`).join(', ')}.`);
   if (down >= 0) pushLog(t, `${t.players[down].name} goes down!`);
+  return conclude(t, down, ko);
+}
+
+/** After the punches: a knockout, the bell, or on to the next. Shared with the card fight. */
+export function conclude(t, down, ko) {
   t.phase = 'idle';
   if (ko) {
     pushLog(t, `${t.players[down].name} is knocked out.`);
-    const card = t.cards.reduce(([a, b], r) => [a + r[0], b + r[1]], [0, 0]);
-    t.outcome = { winner: 1 - down, method: 'KO', round: t.round, hand: t.hand, totals: card };
+    t.outcome = { winner: 1 - down, method: 'KO', round: t.round, hand: t.hand, totals: totals(t) };
   } else if (t.hand >= t.hands) {
     t.result.bell = true;
     endRound(t);
@@ -144,7 +148,7 @@ export function exchange(t, hero, random = Math.random) {
   return t.result;
 }
 
-function mood(t, damage, down) {
+export function mood(t, damage, down) {
   t.players.forEach((p, i) => {
     const o = 1 - i, d = damage[i] / t.force;
     p.tilt = Math.max(0, p.tilt - 3);

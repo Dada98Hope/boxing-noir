@@ -14,6 +14,10 @@ import { filmHtml, openFighter, openGoats, openHistory, openGreats } from './boo
 import { openSaves } from './saves.js';
 import { $, ICON, belt, beltPics, beltRow, brief, cash, esc, faceBox, flag, moved, plural, ringName, toast } from './dom.js';
 import { guideHtml } from './boxing.js';
+import { cardRules, openDeck, openHisCards, openLesson } from './cards.js';
+import { FILM_CARDS, seenCards } from '../career/camp.js';
+import { DECK } from '../engine/deck.js';
+import { FIGHTS } from '../prefs.js';
 import { openChangelog } from './changelog.js';
 import { openSettings } from './settings.js';
 import { closeSheet, openSheet, refreshSheet } from './sheet.js';
@@ -45,7 +49,7 @@ function draw() {
       <div class="about"><h2>${esc(fullName(me))}</h2><p>${me.nick ? `“${esc(me.nick)}” · ` : ''}${status}</p><p>${fullRecord(me)} · age ${age(c())}</p></div>
       <div class="money"><b class="tabular">${brief(c().money)}</b><span>${c().pro || wages(c()) ? `−${cash(wages(c()) + (c().pro ? LIVING : 0))}/wk` : 'Money'}</span></div></header>
     ${beltRow([...belts].reverse(), isUndisputed(belts, orgsIn(c().world)))}
-    ${c().retired ? retiredBox() : `${mainBox()}${weekBox()}`}
+    ${c().retired ? retiredBox() : `${mainBox()}${c().fight ? '' : `<section class="card-box">${styleBox()}</section>`}${weekBox()}`}
     <nav class="nav">${[['ranks', ICON.stats, 'Rankings'], ['goats', ICON.crown, 'GOATs'], ['history', ICON.book, 'History'], ['record', ICON.trophy, 'Record'], ['team', ICON.people, 'Team'], ['more', ICON.menu, 'More']].map(([d, i, n]) => `<button class="btn" data-do="${d}">${i}${n}</button>`).join('')}</nav>
     ${c().world.news.length ? `<p class="news-line">${esc(c().world.news[0].text)}</p>` : ''}
   </div>`;
@@ -86,7 +90,15 @@ function fightBox() {
     <button class="vs" data-do="foe">${faceBox(f, c().week, 'm')}<div><b>${esc(ringName(f))}</b><span>${flag(f.country)} ${rankText(f)}${fullRecord(f)} · age ${ageOf(f, c().week)}</span><span>${fight.rounds} rounds · ${esc(fight.venue)}${fight.purse ? ` · ${brief(fight.purse)}` : ''}</span></div></button>
     ${left > 0 ? `<div class="weeks" role="img" aria-label="${plural(left, 'week')} left">${Array.from({ length: all }, (_, i) => `<i class="${i < all - left ? 'on' : ''}"></i>`).join('')}</div>` : ''}
     ${conditionFacts()}
+    ${styleBox()}
     ${isFightWeek(c()) ? '<button class="btn primary" data-do="walk">Walk to the ring</button>' : ''}</section>`;
+}
+
+/** Which way you'll fight, and what goes with it. The deck is part of your camp, so you can choose early and change your mind until the walk. */
+function styleBox() {
+  const at = app.cfg.fight, f = foeOf(c()), { picks, offer } = c().cards;
+  return `<div class="stack"><div class="seg" role="group" aria-label="How you fight">${FIGHTS.map(([id, n]) => `<button data-do="how" data-v="${id}" aria-pressed="${at === id}">${n}</button>`).join('')}</div>
+    ${at === 'cards' ? `${offer ? `<button class="btn lesson" data-do="lesson">Pick a new card${picks > 1 ? ` (${picks})` : ''}</button>` : ''}<div class="two"><button class="btn" data-do="deck">Your deck</button>${f ? `<button class="btn" data-do="his">His cards<small class="tabular">${seenCards(c(), f).length}/${DECK * 2}</small></button>` : '<button class="btn" data-do="rules">How it works</button>'}</div>` : ''}</div>`;
 }
 
 function weekBox() {
@@ -95,8 +107,8 @@ function weekBox() {
   const seen = fight ? c().scouted[fight.foe] || 0 : 0;
   return `<section class="card-box"><h3><b>${dateText(c().week)}</b>one action a week</h3>
     <div class="meters">${meter('Stamina', stamina, 'var(--good)')}${meter('Sharpness', sharp, 'var(--blue)')}${meter('Fatigue', fatigue, fatigue > 40 ? 'var(--bad)' : 'var(--text-2)')}</div>
-    <div class="acts">${act('road', 'Roadwork', 'Stamina: more health each rest')}${act('spar', 'Sparring', c().week < c().banned ? `Doctor’s orders: not for ${plural(c().banned - c().week, 'week')}` : 'Sharpness: more health at the bell')}
-      ${act('film', 'Study film', fight ? (seen >= 4 ? 'You know all there is' : `Learn how ${esc(foeOf(c()).last)} plays`) : 'Needs a signed fight')}${act('rest', 'Rest', 'Less fatigue')}
+    <div class="acts">${act('road', 'Roadwork', 'Stamina: more health each rest')}${act('spar', 'Sparring', c().week < c().banned ? `Doctor’s orders: not for ${plural(c().banned - c().week, 'week')}` : app.cfg.fight === 'cards' ? 'Sharpness, and a new card' : 'Sharpness: more health at the bell')}
+      ${act('film', 'Study film', fight ? (seen >= 4 ? 'You know all there is' : app.cfg.fight === 'cards' ? `See ${FILM_CARDS * (1 + c().staff.scout)} more of his cards` : `Learn how ${esc(foeOf(c()).last)} boxes`) : 'Needs a signed fight')}${act('rest', 'Rest', 'Less fatigue')}
       ${act('work', 'Work a job', `Earn ${cash(JOB_PAY)}`, 'wide')}</div></section>`;
 }
 
@@ -119,8 +131,9 @@ const ACT = {
     render: () => `<p>You leave the amateurs with ${fullRecord(c().me)}${c().medals.length ? ` and ${plural(c().medals.length, 'medal')}` : ''}. Your professional record starts at 0–0, and medals bring a signing bonus.</p><p class="muted">Living costs ${cash(LIVING)} a week from now on.</p><button class="btn primary" data-do="yes">Sign the papers</button><button class="btn" data-close>Not yet</button>`,
     on: { yes: () => { const bonus = turnPro(c()); app.save(); closeSheet(); sfx.bell(3); toast(`Professional. Signing bonus ${cash(bonus)}`); draw(); } }
   }),
-  walk: () => { openBout(c()); app.save(); go.fight(true); },
+  walk: () => { openBout(c(), Math.random, app.cfg.fight); app.save(); go.fight(true); },
   goats: openGoats, greats: openGreats, history: openHistory, ranks: openRanks, record: openRecord, team: openTeam, more: openMore, settings: () => openSettings(), menu: () => go.start(),
+  how: v => { app.set({ fight: v }); draw(); }, deck: () => openDeck(c(), draw), his: () => openHisCards(c(), foeOf(c())), lesson: () => openLesson(c(), draw), rules: () => openRules('cards'),
   again: () => go.fresh()
 };
 for (const id of ['road', 'spar', 'film', 'rest', 'work']) ACT[id] = () => {
@@ -130,6 +143,7 @@ for (const id of ['road', 'spar', 'film', 'rest', 'work']) ACT[id] = () => {
   sfx.tick();
   draw();
   toast(out.join(' · '));
+  if (id === 'spar' && app.cfg.fight === 'cards') openLesson(c(), draw);
 };
 
 export function bindGym() {
@@ -208,7 +222,15 @@ const BOX_RULES = () => `
   <div><b>Between rounds</b> each corner gives back health and stamina, more if you trained your stamina. Your health never goes above what you started with.</div>
   <div><b>After the last bell</b> the points decide. Level cards are a draw, except for amateurs.</div>
   <div><b>Heavier men hit harder,</b> and so do brawlers.</div>`;
-export const openRules = () => openSheet({ title: 'The rules', render: () => `<div class="list">${BOX_RULES()}${CAREER_RULES}</div>` });
+/** @param {'box'|'cards'} [style] which way of fighting to explain first */
+export function openRules(style) {
+  let at = FIGHTS.some(f => f[0] === style) ? style : app.cfg.fight;
+  openSheet({
+    title: 'The rules',
+    render: () => `<div class="seg">${FIGHTS.map(([id, n]) => `<button data-do="how" data-v="${id}" aria-pressed="${at === id}">${n}</button>`).join('')}</div><div class="list">${at === 'cards' ? cardRules() : BOX_RULES()}${CAREER_RULES}</div>`,
+    on: { how: v => { at = v; refreshSheet(); } }
+  });
+}
 
 function openMore() {
   openSheet({
