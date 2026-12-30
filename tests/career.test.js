@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCareer, spendWeek, sign, isFightWeek, openBout, closeBout, canTurnPro, turnPro, age, cupsAhead, enterCup, canDo, rankOf, beltsOf, hire, scoutReport, refreshOffers, retire, wages, winStreak, redCorner, movedOf, upgrade, layoffOf } from '../public/js/career/career.js';
-import { ME, ORGS, byId, crown, isWorld, ranking, worldBelts } from '../public/js/career/world.js';
+import { HOME, ME, ORGS, PROS, byId, crown, fairShare, isWorld, ranking, worldBelts } from '../public/js/career/world.js';
 
 const make = () => createCareer({ first: 'Jan', last: 'Novak', nick: 'Test', country: 'CZ', division: 'welter', look: {} });
 /** Decide a bout without playing it. */
@@ -309,4 +309,25 @@ test('you rest too: 4 weeks after a decision, 11 after being stopped, longer as 
   }
   const champs = Array.from({ length: 25 }, () => night({ winner: 0, method: 'Decision' }, ['wba'])[1].layoff);
   assert.ok(champs.every(n => n >= 4 && n <= 12) && champs.filter(n => n >= 8).length > 10, champs.join());
+});
+
+test('your country gets its fair share of professionals, and a national champion only defends against his own', () => {
+  for (const country of ['CZ', 'US']) {
+    const c = createCareer({ first: 'A', last: 'B', nick: '', country, division: 'welter', look: null }), fair = fairShare(country);
+    const men = c.world.list.filter(f => f.pro && f.country === country).length, past = c.world.past.people;
+    assert.ok(men >= HOME.pro && men <= fair + 8, `${country}: ${men}, fair ${fair}`);
+    assert.ok(past.filter(p => p.country === country).length / past.length < fair / PROS + 0.08);
+    assert.equal(byId(c.world, c.world.champs.nat).country, country);
+    Object.assign(c.me, { pro: true, pts: byId(c.world, c.world.champs.nat).pts, w: 12 });
+    Object.assign(c, { pro: true });
+    c.world.champs.nat = c.me.id;
+    let defences = 0;
+    for (let i = 0; i < 40; i++) {
+      refreshOffers(c);
+      for (const o of c.offers.filter(x => x.titles.includes('nat'))) { defences++; assert.equal(byId(c.world, o.foe).country, country); }
+    }
+    assert.ok(defences >= 20, `${defences}`);
+    c.me.pts += 900;
+    for (let i = 0; i < 20; i++) { refreshOffers(c); assert.ok(c.offers.length >= 3 && !c.offers.some(o => o.titles.includes('nat')), 'he has outgrown them'); }
+  }
 });
