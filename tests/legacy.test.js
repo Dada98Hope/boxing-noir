@@ -120,7 +120,10 @@ test('every nation has plenty of its own names, towns and halls', () => {
     assert.ok(n.first.length >= 70 && n.last.length >= 80 && n.cities.length >= 10, k);
     assert.equal(n.venues.length, 4, k);
     assert.ok([...n.first, ...n.last, ...n.cities, ...n.venues.flat()].every(x => x && !/[_|]/.test(x)), k);
-    assert.equal(new Set(n.last).size, n.last.length, k);
+    assert.equal(new Set(n.first).size, n.first.length, k);
+    // Only Korea repeats surnames, on purpose: Kim, Lee and Park are that common.
+    const twice = [...new Set(n.last.filter((x, i) => n.last.indexOf(x) !== i))].sort();
+    assert.deepEqual(twice, k === 'KR' ? ['Choi', 'Jung', 'Kang', 'Kim', 'Lee', 'Park', 'Yoon'] : [], k);
   }
 });
 
