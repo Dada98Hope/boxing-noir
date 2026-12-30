@@ -2,6 +2,15 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '1.13.0', date: '2026-12-30', title: 'New blood',
+    changes: [
+      'Thirty new styles, sixty in all: the Finisher, the Old Fox, the Matador, the Lumberjack, the Trickster and many more.',
+      'More than half of the new men have a second plan. Some go wild once you’re hurt, others hold when they’re ahead or tire late in the fight. Film and your corner tell you about it.',
+      'Twelve new temperaments, twenty-two in all, from gloomy and menacing to vain, hungry and suspicious. Each has his own lines, and it shows in how he boxes.',
+      'In a career you’ve already started, they arrive bit by bit as new fighters come up.'
+    ]
+  },
+  {
     version: '1.12.1', date: '2026-12-30', title: 'Know your moves',
     changes: [
       'More than 1,200 lines of writing in the ring, with over 200 different hints of what he’s up to and 300 ways to tell what happened: what he’s up to, what your corner thinks, how you’re doing, the crowd, the announcer and the referee. No line comes back until the others have had their turn.',

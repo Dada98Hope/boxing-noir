@@ -63,6 +63,14 @@ export function need(t, seat) {
   return { chase: 0, protect: 0 };
 }
 
+/** Whether his second plan is on. */
+export function planB(t, seat) {
+  const p = t.players[seat], o = t.players[1 - seat], { from } = CRAFT[p.trait.id];
+  if (!from) return false;
+  const pts = totals(t), lead = pts[seat] - pts[1 - seat], part = t.round / t.rounds;
+  return { early: part <= 0.34, deep: part > 0.66, ahead: lead > 0, behind: lead < 0, hurt: p.stack <= 45, foeHurt: o.stack <= 45, foeTired: o.gas < 45 }[from];
+}
+
 /** The odds he gives each move right now. */
 export function weigh(t, seat) {
   const p = t.players[seat], o = t.players[1 - seat], { trait } = p, { iq } = trait, craft = CRAFT[trait.id];
@@ -79,8 +87,9 @@ export function weigh(t, seat) {
     value[m] = v / t.force - COST[m] * 0.36 * breath;
   }
   const best = Math.max(...Object.values(value)), sharp = 0.05 + iq * iq * 0.4, own = 1 - iq * 0.45;
+  const turned = planB(t, seat) ? craft.shift : {}, lean = trait.lean || {};
   const hot = p.tilt >= 45, w = Object.keys(value).map((m, i) => {
-    let like = craft.mix[MOVES.indexOf(m)];
+    let like = craft.mix[MOVES.indexOf(m)] * (turned[m] ?? 1) * (lean[m] ?? 1);
     if (hot && trait.onTilt === 'spew') like *= { power: 3, block: 0.3, clinch: 0.3 }[m] || 1;
     if (hot && trait.onTilt === 'call') like *= { jab: 1.8, body: 1.8, slip: 0.4, clinch: 0.3 }[m] || 1;
     if (hot && trait.onTilt === 'scared') like *= { block: 2.6, clinch: 2.6, power: 0.4 }[m] || 1;
