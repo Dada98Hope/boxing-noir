@@ -4,7 +4,7 @@ import {
   CUPS, JOB_PAY, LIVING, STAFF, age, beltsOf, canDo, canTurnPro, condition, cupsAhead, dateText, enterCup, foeCondition, foeOf, hire, isFightWeek, openBout,
   SHOT_STREAK, movedOf, rankOf, retire, scoutReport, sign, spendWeek, turnPro, wages, yearOf
 } from '../career/career.js';
-import { LIMIT, LONG, REST, ROPES } from '../engine/bout.js';
+import { ROPES, limitFor, restFor } from '../engine/bout.js';
 import { ME, TITLES, ageOf, byId, expected, fullName, fullRecord, ranking, recordText } from '../career/world.js';
 import { POWER_NOTE, divisionOf } from '../data/divisions.js';
 import { NATIONS } from '../data/nations.js';
@@ -59,9 +59,12 @@ function mainBox() {
     <div>${c().offers.map((o, i) => offerRow(o, i)).join('')}</div></section>`;
 }
 
+/** A professional's place in the rankings, to put before his record. */
+const rankText = f => (c().pro && f.pro ? `<b class="place tabular">#${ranking(c().world, c().me).indexOf(f) + 1}</b> ` : '');
+
 function offerRow(o, i) {
   const f = byId(c().world, o.foe);
-  return `<button class="offer" data-do="offer" data-v="${i}">${faceBox(f, c().week, 's')}<div><b>${esc(fullName(f))}</b><span>${fullRecord(f)}</span><span>${o.rounds} rounds · ${o.weeks} wk</span>${o.titles.length || o.short ? `<span class="${o.titles.length ? `title ${o.titles[0]}` : ''}">${o.titles.map(t => belt(t)).join('')}${o.event}</span>` : ''}</div><div class="pay">${o.purse ? `<b class="tabular">${brief(o.purse)}</b>` : ''}<span>${oddsWord(f)}</span></div></button>`;
+  return `<button class="offer" data-do="offer" data-v="${i}">${faceBox(f, c().week, 's')}<div><b>${esc(fullName(f))}</b><span>${rankText(f)}${fullRecord(f)}</span><span>${o.rounds} rounds · ${o.weeks} wk</span>${o.titles.length || o.short ? `<span class="${o.titles.length ? `title ${o.titles[0]}` : ''}">${o.titles.map(t => belt(t)).join('')}${o.event}</span>` : ''}</div><div class="pay">${o.purse ? `<b class="tabular">${brief(o.purse)}</b>` : ''}<span>${oddsWord(f)}</span></div></button>`;
 }
 
 function oddsWord(f) {
@@ -70,14 +73,14 @@ function oddsWord(f) {
 }
 
 const conditionFacts = () => {
-  const q = condition(c()), rest = REST.map(n => n + (c().fight?.rounds >= 10 ? LONG : 0));
+  const q = condition(c()), rest = restFor(c().fight.rounds);
   return `<div class="facts"><div><b class="tabular ${q.health < 98 ? 'down' : ''}">${q.health}</b><span>Your health at the bell</span></div><div><b class="tabular">${rest[0] + q.corner}–${rest[1] + q.corner}</b><span>Back each rest</span></div><div><b>${c().scouted[c().fight.foe] || 0}/4</b><span>Scouted</span></div></div>`;
 };
 
 function fightBox() {
   const { fight } = c(), f = foeOf(c()), left = fight.week - c().week, all = Math.max(1, fight.weeks);
   return `<section class="card-box hot"><h3><b>${fight.titles.map(t => belt(t)).join('')}${fight.event}</b>${left > 0 ? `${plural(left, 'week')} to go` : 'Fight night'}</h3>
-    <button class="vs" data-do="foe">${faceBox(f, c().week, 'm')}<div><b>${esc(ringName(f))}</b><span>${flag(f.country)} ${fullRecord(f)} · age ${ageOf(f, c().week)}</span><span>${fight.rounds} rounds · ${esc(fight.venue)}${fight.purse ? ` · ${brief(fight.purse)}` : ''}</span></div></button>
+    <button class="vs" data-do="foe">${faceBox(f, c().week, 'm')}<div><b>${esc(ringName(f))}</b><span>${flag(f.country)} ${rankText(f)}${fullRecord(f)} · age ${ageOf(f, c().week)}</span><span>${fight.rounds} rounds · ${esc(fight.venue)}${fight.purse ? ` · ${brief(fight.purse)}` : ''}</span></div></button>
     ${left > 0 ? `<div class="weeks" role="img" aria-label="${plural(left, 'week')} left">${Array.from({ length: all }, (_, i) => `<i class="${i < all - left ? 'on' : ''}"></i>`).join('')}</div>` : ''}
     ${conditionFacts()}
     ${isFightWeek(c()) ? '<button class="btn primary" data-do="walk">Walk to the ring</button>' : ''}</section>`;
@@ -189,10 +192,10 @@ function openTeam() {
 const RULES = `<div class="list">
   <div><b>Your chips are your health.</b> You start around 100, and it only goes down: lose a hand and you lose what you put in, win one and only he is hurt. Lose it all and you’re knocked out.</div>
   <div><b>Six hands make a round.</b> Whoever does more damage wins it 10–9.</div>
-  <div><b>One hand can cost ${LIMIT} at most.</b> So from ${LIMIT} down, a single hand can finish you.</div>
+  <div><b>One hand can only cost so much:</b> ${limitFor(12)} health in a twelve-round fight, up to ${limitFor(4)} in the shortest ones, where everyone throws harder. With less than that left, a single hand can finish you.</div>
   <div><b>Don’t back off all night.</b> Fold before the flop twice in a row and you’re on the ropes: it costs ${ROPES.slice(1).join(', then ')} extra health each time, until you play a hand. Your corner also gives you less back. The same goes for him.</div>
   <div><b>Lose 40 or more in one hand</b> and you go down, which costs another point if you lose the round.</div>
-  <div><b>Between rounds</b> each corner gives back ${REST[0]} to ${REST[1]} health, plus stamina and cutman, and more if you’re badly hurt or the fight is ten rounds or longer. Never above what you started with.</div>
+  <div><b>Between rounds</b> each corner gives back ${restFor(4).join(' to ')} health in a short fight and ${restFor(12).join(' to ')} over twelve rounds, plus stamina and cutman, and more if you’re badly hurt. Never above what you started with.</div>
   <div><b>After the last bell</b> the points decide. Level cards are a draw, except for amateurs.</div>
   <div><b>Heavier men hit harder:</b> bigger blinds, more knockouts.</div>
   <div><b>Title shots go to fighters on a run.</b> Win ${SHOT_STREAK.nat} in a row for a national shot, ${SHOT_STREAK.cont} for a continental or world one, and be ranked high enough.</div></div>`;

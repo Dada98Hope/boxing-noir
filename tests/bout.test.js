@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HANDS, LIMIT, act, blindsFor, corner, createBout, dealStreet, legal, scoreRound, settle, startHand, totals, fightSense, health, roundNet } from '../public/js/engine/bout.js';
+import { HANDS, limitFor, act, blindsFor, corner, createBout, dealStreet, legal, restFor, scoreRound, settle, startHand, totals, fightSense, health, roundNet } from '../public/js/engine/bout.js';
 import { makeCard } from '../public/js/engine/cards.js';
 import { decide } from '../public/js/engine/bot.js';
 import { playBout, someone } from '../tools/balance.js';
@@ -11,7 +11,7 @@ const card = s => makeCard({ A: 14, K: 13, Q: 12, J: 11, T: 10 }[s[0]] || Number
 /** Cards come off the end: button's two, big blind's two, then the board. */
 const stacked = (button, big, board) => [...button, ...big, ...board].map(card).reverse();
 
-test('health only goes down, except in the corner, and one hand costs 50 at most', () => {
+test('health only goes down, except in the corner, and one hand has a limit', () => {
   for (let i = 0; i < 25; i++) {
     const t = createBout({ fighters: [someone(), someone()], rounds: 3 });
     let was = [100, 100];
@@ -22,7 +22,7 @@ test('health only goes down, except in the corner, and one hand costs 50 at most
         const r = settle(t), now = t.players.map(p => p.stack);
         assert.equal(was[0] - now[0] + was[1] - now[1], r.damage);
         assert.ok(now[0] === was[0] || now[1] === was[1], 'only one is hurt');
-        assert.ok(r.damage <= LIMIT);
+        assert.ok(r.damage <= limitFor(t.rounds));
         was = now;
       } else if (t.phase === 'corner') {
         const got = corner(t);
@@ -62,7 +62,7 @@ test('an all-in from full health is a knockdown, and the next one is a knockout'
     return settle(t);
   };
   const button = 1 - t.dealer, first = allIn();
-  assert.deepEqual([first.damage, first.down, first.ko, t.outcome], [50, true, false, null]);
+  assert.deepEqual([first.damage, first.down, first.ko, t.outcome], [70, true, false, null]);
   assert.equal(t.players[button].stack, 100);
   t.dealer = 1 - button; // the same man has the aces again
   allIn();
@@ -83,7 +83,12 @@ test('losing 40 in one hand is a knockdown and costs an extra point', () => {
   assert.equal(t.cards[0][down], 8);
 });
 
-test('the corner gives back 8 to 20, more when badly hurt or in long fights, less for backing off', () => {
+test('one hand hurts more in short fights, and corners give back more in long ones', () => {
+  assert.deepEqual([3, 4, 6, 8, 10, 12, 15].map(limitFor), [70, 70, 65, 60, 55, 50, 50]);
+  assert.deepEqual([4, 6, 8, 10, 12].map(restFor), [[6, 18], [6, 18], [8, 20], [10, 22], [12, 24]]);
+});
+
+test('the corner gives back more when badly hurt or in long fights, less for backing off', () => {
   const rest = (stack, rounds = 4, ran = [0, 0]) => {
     const t = createBout({ fighters: [{ name: 'A' }, { name: 'B' }], rounds });
     foldRound(t);
@@ -95,14 +100,14 @@ test('the corner gives back 8 to 20, more when badly hurt or in long fights, les
     return got[1];
   };
   const within = (lo, hi, ...o) => { for (let i = 0; i < 60; i++) { const x = rest(...o); assert.ok(x >= lo && x <= hi, `${x} not in ${lo}–${hi}`); } };
-  within(28, 40, 40);
-  within(32, 44, 40, 10);
-  within(10, 22, 40, 4, [0, 3]);
+  within(26, 38, 40);
+  within(30, 42, 40, 10);
+  within(8, 20, 40, 4, [0, 3]);
   within(3, 3, 97); // never better than at the first bell
   const t = two();
   foldRound(t);
   t.ran = [6, 0]; t.players[0].stack = 80; // six folds cost more than the corner had to give
-  assert.deepEqual([corner(t, () => 0)[0], t.lost], [0, [14, 0]]); // 8, and 6 for being 20 down
+  assert.deepEqual([corner(t, () => 0)[0], t.lost], [0, [12, 0]]); // 6, and 6 more for being 20 down
 });
 
 test('a fight saved under the old rules carries on', () => {

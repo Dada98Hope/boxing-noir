@@ -2,6 +2,14 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '1.7.0', date: '2026-12-30', title: 'Harder punches',
+    changes: [
+      'More knockouts again, scaled by the length of the fight. One hand can cost up to 70 health in the shortest fights, 60 over eight rounds and 50 over twelve.',
+      'Corners give back a little less in short fights and a little more in long ones.',
+      'Fight offers show where your opponent is ranked.'
+    ]
+  },
+  {
     version: '1.6.0', date: '2026-12-30', title: 'Champions on top',
     changes: [
       'The world champion is always ranked number 1. A continental champion is never below 10, a national one never below 20.',
