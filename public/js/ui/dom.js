@@ -16,6 +16,8 @@ export function setHTML(el, html) {
 export const flag = cc => String.fromCodePoint(...[...cc].map(c => 0x1F1A5 + c.charCodeAt(0)));
 export const cash = n => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 export const brief = n => (n >= 1e6 ? `$${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace('.0', '')}M` : n >= 1e4 ? `$${Math.round(n / 1000)}k` : cash(n));
+/** Places gained or lost in the rankings. */
+export const moved = n => (n === 'new' ? '<small class="move">New</small>' : n ? `<small class="move ${n > 0 ? 'up' : 'down'}" role="img" aria-label="${n > 0 ? 'up' : 'down'} ${Math.abs(n)}">${n > 0 ? '▲' : '▼'}${Math.abs(n)}</small>` : '');
 export const signed = n => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export const chipCard = c => `<span class="chip-card s-${c.s}">${RANK_STR[c.r]}${SUIT_SYM[c.s]}</span>`;

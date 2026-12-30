@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCareer, spendWeek, sign, isFightWeek, openBout, closeBout, canTurnPro, turnPro, age, cupsAhead, enterCup, canDo, rankOf, beltsOf, hire, scoutReport, refreshOffers, retire, wages, winStreak, redCorner } from '../public/js/career/career.js';
+import { createCareer, spendWeek, sign, isFightWeek, openBout, closeBout, canTurnPro, turnPro, age, cupsAhead, enterCup, canDo, rankOf, beltsOf, hire, scoutReport, refreshOffers, retire, wages, winStreak, redCorner, movedOf } from '../public/js/career/career.js';
 import { byId, ranking, ME } from '../public/js/career/world.js';
 
 const make = () => createCareer({ first: 'Jan', last: 'Novak', nick: 'Test', country: 'CZ', division: 'welter', look: {} });
@@ -186,7 +186,7 @@ test('the champion or the higher-ranked man has the red corner, and amateurs dra
   c.pro = c.me.pro = true;
   const foe = c.world.list.find(f => f.pro), other = c.world.list.find(f => f.pro && f !== foe);
   c.fight = { foe: foe.id, titles: [] };
-  c.world.champs.world = other.id;
+  Object.assign(c.world.champs, { nat: null, cont: null, world: other.id });
   c.me.pts = foe.pts + 50;
   assert.equal(redCorner(c), 0);
   c.me.pts = foe.pts - 50;
@@ -199,4 +199,27 @@ test('the champion or the higher-ranked man has the red corner, and amateurs dra
   assert.equal(redCorner(c), 1);
   c.world.champs.world = null; // vacant: back to the ranking
   assert.equal(redCorner(c), 0);
+});
+
+test('champions have their place in the rankings, you included', () => {
+  const c = make(), w = c.world, pros = w.list.filter(f => f.pro).sort((a, b) => a.pts - b.pts);
+  Object.assign(w.champs, { world: pros[0].id, cont: pros[1].id, nat: pros[2].id }); // the three worst of them all
+  const order = ranking(w), at = id => order.findIndex(f => f.id === id) + 1;
+  assert.deepEqual([at(pros[0].id), at(pros[1].id), at(pros[2].id)], [1, 10, 20]);
+  assert.equal(new Set(order).size, pros.length);
+  c.pro = c.me.pro = true;
+  c.me.pts = 900;
+  w.champs.world = ME;
+  assert.equal(rankOf(c), 1);
+  w.champs.nat = pros.at(-1).id; // a belt never pulls anyone down
+  assert.equal(ranking(w, c.me)[1], pros.at(-1));
+});
+
+test('the rankings remember who moved in the last four weeks', () => {
+  const c = make(), top = () => ranking(c.world).map(f => f.id), seen = [top()];
+  assert.equal(movedOf(c, seen[0][0], 1), 0, 'nothing to compare with yet');
+  for (let i = 0; i < 7; i++) { spendWeek(c, 'rest'); seen.push(top()); }
+  assert.equal(c.ranks.length, 5);
+  assert.deepEqual(c.ranks[0], seen[3]);
+  seen[7].forEach((id, i) => assert.equal(movedOf(c, id, i + 1), seen[3].includes(id) ? seen[3].indexOf(id) - i : 'new'));
 });

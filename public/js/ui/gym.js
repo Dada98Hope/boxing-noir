@@ -2,7 +2,7 @@
 import { app } from '../app.js';
 import {
   CUPS, JOB_PAY, LIVING, STAFF, age, beltsOf, canDo, canTurnPro, condition, cupsAhead, dateText, enterCup, foeCondition, foeOf, hire, isFightWeek, openBout,
-  SHOT_STREAK, rankOf, retire, scoutReport, sign, spendWeek, turnPro, wages, yearOf
+  SHOT_STREAK, movedOf, rankOf, retire, scoutReport, sign, spendWeek, turnPro, wages, yearOf
 } from '../career/career.js';
 import { LIMIT, LONG, REST, ROPES } from '../engine/bout.js';
 import { ME, TITLES, ageOf, byId, expected, fullName, fullRecord, ranking, recordText } from '../career/world.js';
@@ -10,7 +10,7 @@ import { POWER_NOTE, divisionOf } from '../data/divisions.js';
 import { NATIONS } from '../data/nations.js';
 import { filmHtml, openFighter, openGoats, openHistory, openGreats } from './books.js';
 import { openSaves } from './saves.js';
-import { $, ICON, belt, beltRow, brief, cash, esc, faceBox, flag, plural, ringName, toast } from './dom.js';
+import { $, ICON, belt, beltRow, brief, cash, esc, faceBox, flag, moved, plural, ringName, toast } from './dom.js';
 import { openChangelog } from './changelog.js';
 import { openSettings } from './settings.js';
 import { closeSheet, openSheet, refreshSheet } from './sheet.js';
@@ -35,7 +35,7 @@ const act = (id, name, sub, cls = '') => `<button class="act ${cls}" data-do="${
 function draw() {
   const top = $('gym').querySelector('.scroll')?.scrollTop || 0;
   const { me } = c(), rank = rankOf(c()), belts = beltsOf(c());
-  const status = c().retired ? 'Retired' : c().pro ? `Ranked #${rank}` : 'Amateur';
+  const status = c().retired ? 'Retired' : c().pro ? `<span class="nowrap">Ranked #${rank} ${moved(movedOf(c(), ME, rank))}</span>` : 'Amateur';
   $('gym').innerHTML = `<div class="scroll">
     <div class="topbar"><button class="out" data-do="menu">${ICON.back}Main menu</button><button class="icon-btn" data-do="settings" aria-label="Settings">${ICON.settings}</button></div>
     <header class="me">${faceBox(me, c().week, 'm', { health: 100 - c().fatigue * 0.3, guard: false })}
@@ -153,11 +153,11 @@ function openOffer(i) {
 function openRanks() {
   const all = ranking(c().world, c().pro ? c().me : null), at = all.indexOf(c().me);
   const champ = f => beltsOf(c(), f.id).map(b => `${TITLES[b]} champion`).join(', ');
-  const row = (f, i) => `<button class="table-row ${f.id === ME ? 'you' : ''}" data-do="${f.id === ME ? '' : 'foe'}" data-v="${f.id}"><b class="tabular">${i + 1}</b><span>${flag(f.country)} ${esc(fullName(f))}${beltsOf(c(), f.id).reverse().map(t => ` ${belt(t)}`).join('')}<small>${champ(f) || (f.nick ? `“${esc(f.nick)}”` : `Age ${ageOf(f, c().week)}`)}</small></span><span class="tabular">${recordText(f)}<small>${f.ko} KO</small></span></button>`;
+  const row = (f, i) => `<button class="table-row ${f.id === ME ? 'you' : ''}" data-do="${f.id === ME ? '' : 'foe'}" data-v="${f.id}"><b class="tabular">${i + 1}${moved(movedOf(c(), f.id, i + 1))}</b><span>${flag(f.country)} ${esc(fullName(f))}${beltsOf(c(), f.id).reverse().map(t => ` ${belt(t)}`).join('')}<small>${champ(f) || (f.nick ? `“${esc(f.nick)}”` : `Age ${ageOf(f, c().week)}`)}</small></span><span class="tabular">${recordText(f)}<small>${f.ko} KO</small></span></button>`;
   const show = all.map((f, i) => [f, i]).filter(([, i]) => i < 15 || Math.abs(i - at) <= 3 && at >= 0);
   openSheet({
     title: divisionOf(c().division).name,
-    render: () => `<div>${show.map(([f, i], k) => (k && i > show[k - 1][1] + 1 ? '<p class="news-line">···</p>' : '') + row(f, i)).join('')}</div>
+    render: () => `<p class="hint">Arrows show places gained or lost in the last four weeks. The world champion is always number 1.</p><div>${show.map(([f, i], k) => (k && i > show[k - 1][1] + 1 ? '<p class="news-line">···</p>' : '') + row(f, i)).join('')}</div>
       <div class="group"><h3>News</h3><div class="list">${c().world.news.slice(0, 12).map(n => `<div>${esc(n.text)} <span class="muted">${dateText(n.week)}</span></div>`).join('') || '<div class="muted">Quiet so far.</div>'}</div></div>`,
     on: { foe: v => openFighter(v, openRanks) }
   });

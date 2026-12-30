@@ -125,3 +125,10 @@ select.field { appearance: none; -webkit-appearance: none; font: 500 16px var(--
 .table-row { padding: 6px 0; line-height: 1.3; }
 .sums.two-col { grid-template-columns: 1fr auto; }
 .sums.two-col > * { color: var(--text-1); }
+
+/* Ranking moves: beside a rank, or under it in the table. */
+.move { font-size: 12px; font-weight: 700; white-space: nowrap; }
+.table-row > b .move { font-size: 11px; line-height: 1.2; }
+.move.up, .table-row .move.up { color: var(--good); }
+.move.down, .table-row .move.down { color: var(--bad); }
+.nowrap { white-space: nowrap; }

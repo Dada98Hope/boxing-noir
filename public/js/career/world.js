@@ -119,8 +119,17 @@ export function createWorld({ country, division = 'welter', random = Math.random
 }
 
 export const byId = (w, id) => w.list.find(f => f.id === id);
-/** Professionals from the top down. The player is slotted in by points if given. */
-export const ranking = (w, me = null) => [...w.list.filter(f => f.pro), ...(me ? [me] : [])].sort((a, b) => b.pts - a.pts);
+/** The lowest a champion can be ranked while he has the belt. */
+export const BELT_RANK = { world: 1, cont: 10, nat: 20 };
+/** Professionals from the top down, by points and belts. The player is slotted in if given. */
+export function ranking(w, me = null) {
+  const all = [...w.list.filter(f => f.pro), ...(me ? [me] : [])].sort((a, b) => b.pts - a.pts);
+  for (const [title, lowest] of Object.entries(BELT_RANK)) { // from the top, so nobody placed is pushed down again
+    const at = w.champs[title] ? all.findIndex(f => f.id === w.champs[title]) : -1;
+    if (at >= lowest) all.splice(lowest - 1, 0, ...all.splice(at, 1));
+  }
+  return all;
+}
 
 export const eligible = (f, title, country) =>
   title === 'world' || (title === 'nat' ? f.country === country : NATIONS[f.country].region === NATIONS[country].region);
@@ -194,8 +203,8 @@ export function worldWeek(w, { week, country, busy = [], random = Math.random })
 const ability = f => (f.pro ? f.pts * 0.4 + (990 + f.gift) * 0.6 : f.pts);
 
 function simFight(w, a, b, { week, random, title = null }) {
-  // A champion is hard to beat for his own belt.
-  const ea = expected(ability(a) + (title ? 110 : 0), ability(b)), r = random(), drawn = a.pro && random() < 0.04;
+  // A champion is a little harder to beat for his own belt.
+  const ea = expected(ability(a) + (title ? 60 : 0), ability(b)), r = random(), drawn = a.pro && random() < 0.04;
   // World title fights went fifteen rounds until 1988.
   const rounds = title === 'world' && week < (1988 - 2027) * YEAR ? 15 : title === 'nat' ? 10 : title ? 12 : roundsFor(Math.max(a.pts, b.pts));
   if (drawn) {
@@ -210,7 +219,7 @@ function simFight(w, a, b, { week, random, title = null }) {
   if (ko) winner.ko++;
   sendHome(winner, { week, title, random });
   sendHome(loser, { week, title, stopped: ko, random });
-  const swing = Math.round(24 * (1 - (winner === a ? ea : 1 - ea)));
+  const swing = Math.round((title ? 48 : 24) * (1 - (winner === a ? ea : 1 - ea)));
   winner.pts += swing;
   loser.pts = Math.max(900, loser.pts - swing);
   if (a.pro) logFight(w, { week, a: winner.id, b: loser.id, method: !ko ? 'Decision' : random() < 0.12 ? 'Retired' : 'KO', round: ko ? 1 + Math.floor(random() * rounds) : rounds, rounds, title, held: title ? (winner === a ? 1 : 2) : 0 });
@@ -224,8 +233,8 @@ function turnover(w, { week, country, busy, random }) {
     if (busy.includes(f.id)) continue;
     const age = ageOf(f, week);
     if (f.pro) {
-      f.pts += Math.round((worth(f, age) - f.pts) * 0.07); // results come first, but talent tells in the end
-      const belt = Object.values(w.champs).includes(f.id);
+      const belt = Object.values(w.champs).includes(f.id), pull = (worth(f, age) - f.pts) * 0.07;
+      f.pts += Math.round(belt && pull < 0 ? pull / 3 : pull); // results come first, but talent tells in the end; a champion's name fades slower
       // Age gets everyone; losing gets most of them sooner.
       const quit = (age >= 34 ? (age - 33) * 0.02 : 0) + (age >= 24 && f.l > f.w && f.l > 8 ? 0.045 : 0);
       if (random() < (belt ? quit * 0.4 : quit)) {
