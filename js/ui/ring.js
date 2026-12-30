@@ -7,10 +7,13 @@ import { LINES } from '../data/lines.js';
 import { decide, thinkTime } from '../engine/bot.js';
 import { act, corner, dealStreet, legal, retire, roundNet, settle, startHand, totals } from '../engine/bout.js';
 import { RANK_PLURAL, RANK_STR, bestHand, equities, handRank } from '../engine/cards.js';
-import { belt, $, ICON, brief, cardFace, chipCard, esc, faceOf, plural, setHTML, signed } from './dom.js';
-import { confirm, openGym, openRules, settingsHtml, settingsOn } from './gym.js';
+import { cardBack, cardFace } from './cardView.js';
+import { belt, $, ICON, brief, chipCard, esc, faceOf, plural, setHTML, signed, toast } from './dom.js';
+import { confirm, openGym, openRules } from './gym.js';
+import { openSettings } from './settings.js';
 import { closeSheet, isSheetOpen, openSheet } from './sheet.js';
 import { sfx } from './sfx.js';
+import { openStart } from './start.js';
 
 let t = null, foe = null;  // the bout, and who is in the other corner
 let run = 0;               // bumped to cancel whatever the loop is doing
@@ -34,7 +37,7 @@ export function bindRing() {
   $('raise-close').innerHTML = ICON.close;
   $('btn-menu').onclick = openMenu;
   $('btn-score').onclick = openScore;
-  $('btn-sound').onclick = () => { app.set({ sound: !app.cfg.sound }); sfx.crowd(app.cfg.sound); drawChrome(); };
+  $('btn-sound').onclick = () => { app.set({ sound: !app.cfg.sound }); sfx.crowd(true); drawChrome(); };
   $('dock').onclick = e => { const b = e.target.closest('[data-do]'); if (b) DOCK[b.dataset.do]?.(); };
   $('raise-presets').innerHTML = [['min', 'Min'], [0.33, '⅓'], [0.5, '½'], [0.75, '¾'], [1, 'Pot'], ['max', 'All-in']].map(([v, n]) => `<button class="btn" data-v="${v}">${n}</button>`).join('');
   $('raise-presets').onclick = e => { const b = e.target.closest('[data-v]'); if (b) preset(b.dataset.v); };
@@ -59,6 +62,7 @@ export function openRing(entrance = false) {
   $('fx').innerHTML = '';
   if ($('toast').matches(':popover-open')) $('toast').hidePopover();
   closeRaise();
+  $('arena').querySelector('.count')?.remove(); // left over if you went out during a count
   sfx.crowd(true);
   if (t.runout && t.phase !== 'idle') odds();
   draw();
@@ -66,12 +70,14 @@ export function openRing(entrance = false) {
   loop();
 }
 
-function leave() {
+function leave(to = openGym) {
   run++;
-  t = null;
+  stopClock();
+  closeRaise();
+  t = answer = skip = null;
   sfx.crowd(false);
   closeSheet();
-  openGym();
+  to();
 }
 
 /** Tale of the tape: who, how long, and what your camp was worth. */
@@ -181,7 +187,8 @@ async function land(id) {
   draw();
   if (r.damage >= t.bb * 8 && Math.random() < 0.75) say(LINES[foe.temper][r.hurt === 1 ? 'hurt' : 'hit'], 700);
   else if (r.damage >= t.bb * 4 && Math.random() < 0.2) say(LINES[foe.temper][r.hurt === 1 ? 'hurt' : 'hit'], 700);
-  if (!await wait(r.uncontested ? 1500 : 3100, id)) return false;
+  const hold = !app.cfg.autoDeal && !t.outcome && !r.bell; // the next hand waits for you
+  if ((!hold || r.down) && !await wait(r.uncontested ? 1500 : 3100, id)) return false;
   if (r.ko) return count(id, r.hurt, true);
   if (r.down && !await count(id, r.hurt, false)) return false;
   if (r.bell) {
@@ -189,7 +196,14 @@ async function land(id) {
     feed(t.outcome ? 'The final bell' : `End of round ${t.round}`);
     return wait(1200, id);
   }
-  return true;
+  if (hold && !app.cfg.autoDeal) {
+    ui.hold = true;
+    drawDock();
+    await new Promise(resolve => { skip = resolve; });
+    ui.hold = false;
+    skip = null;
+  }
+  return id === run;
 }
 
 /** The referee counts. A knockdown gets up somewhere around eight. */
@@ -234,9 +248,45 @@ async function heroTurn(id) {
   navigator.vibrate?.(20);
   feed('');
   draw();
-  const move = await new Promise(resolve => { answer = resolve; draw(); });
+  const move = await new Promise(resolve => { answer = resolve; startClock(id); draw(); });
+  stopClock();
   closeRaise();
   return move;
+}
+
+const CLOCK = 20;
+let ticking = null;
+function startClock(id) {
+  stopClock();
+  if (!app.cfg.shotClock) return;
+  ui.clock = CLOCK;
+  ticking = setInterval(() => {
+    if (id !== run) return stopClock();
+    if (isSheetOpen() || document.hidden) return;
+    if (--ui.clock <= 0) {
+      const { toCall } = legal(t, 0);
+      toast(toCall ? 'Out of time: folded' : 'Out of time: checked');
+      return choose({ type: toCall ? 'fold' : 'check' });
+    }
+    if (ui.clock <= 5) sfx.tick();
+    const el = $('corner-red').querySelector('.clock'); // only this, so nothing around it moves
+    if (!el) return;
+    el.textContent = ui.clock;
+    el.classList.toggle('late', ui.clock <= 5);
+  }, 1000);
+}
+function stopClock() {
+  clearInterval(ticking);
+  ui.clock = 0;
+}
+
+/** Something changed in Settings while the fight was on. */
+function changed() {
+  sfx.crowd(true);
+  if (answer && !app.cfg.shotClock) stopClock();
+  else if (answer && !ui.clock) startClock(run);
+  if (ui.hold && app.cfg.autoDeal) skip?.();
+  draw();
 }
 
 function choose(action) {
@@ -306,13 +356,13 @@ function draw() {
   const r = t.result, glow = x => (r?.winIds.length ? (r.winIds.includes(x.id) ? 'win' : 'dim') : '');
   setHTML($('board'), Array.from({ length: 5 }, (_, i) => {
     const x = t.community[i];
-    return x ? cardFace(x, `${glow(x)} ${i >= ui.flipFrom ? 'flip' : ''}`, `style="--n:${i - ui.flipFrom}"`) : '<div class="card slot"></div>';
+    return x ? cardFace(x, `${glow(x)} ${i >= ui.flipFrom ? 'flip' : ''}`, undefined, `--n:${i - ui.flipFrom}`) : '<div class="card slot"></div>';
   }).join(''));
   const seen = t.revealed.includes(1), theirs = him();
-  setHTML($('foe-cards'), theirs.hole.length && !theirs.folded ? theirs.hole.map(x => (seen ? cardFace(x, glow(x)) : `<div class="card back ${ui.dealing ? 'deal' : ''}"></div>`)).join('') : '');
+  setHTML($('foe-cards'), theirs.hole.length && !theirs.folded ? theirs.hole.map(x => (seen ? cardFace(x, glow(x)) : cardBack(ui.dealing ? 'deal' : ''))).join('') : '');
   setHTML($('hero-cards'), hero().hole.map(x => cardFace(x, `${hero().folded ? 'dim' : glow(x)} ${ui.dealing ? 'deal' : ''}`)).join(''));
   setHTML($('hero-meta'), heroMeta());
-  const rank = hero().hole.length ? handRank(hero().hole, t.community) : 0;
+  const rank = app.cfg.handBar && hero().hole.length ? handRank(hero().hole, t.community) : 0;
   setHTML($('rank-bar'), rank ? Array.from({ length: 10 }, (_, i) => `<i class="${i < rank ? 'on' : ''}" style="--i:${i}"></i>`).join('') : '');
   drawDock();
 }
@@ -338,7 +388,7 @@ function drawFighter(el, p, f) {
   for (const k of ['.lag', '.now']) el.querySelector(k).style.setProperty('--w', w);
   el.querySelector('.extra').style.setProperty('--w', `${Math.max(0, Math.min(100, p.stack - 100))}%`);
   const last = p.last && t.phase !== 'idle' ? `<span class="badge ${p.last.type}">${p.last.verb}${p.last.amount ? ` ${p.last.amount}` : ''}</span>` : '';
-  setHTML(el.querySelector('.who-foot'), `${t.dealer === p.id && p.hole.length ? '<span class="btn-puck" title="Button">D</span>' : ''}${turn && ui.thinking ? '<span class="thinking" aria-label="Thinking"><i></i><i></i><i></i></span>' : last}${p.id && ui.eq ? `<span class="equity tabular">${ui.eq[1]}%</span>` : ''}${net ? `<span class="tagline tabular ${net > 0 ? 'up' : 'down'}">${signed(net)} this round</span>` : ''}`);
+  setHTML(el.querySelector('.who-foot'), `${t.dealer === p.id && p.hole.length ? '<span class="btn-puck" title="Button">D</span>' : ''}${!p.id && ui.clock ? `<span class="clock tabular ${ui.clock <= 5 ? 'late' : ''}" aria-label="${ui.clock} seconds left">${ui.clock}</span>` : ''}${turn && ui.thinking ? '<span class="thinking" aria-label="Thinking"><i></i><i></i><i></i></span>' : last}${p.id && ui.eq ? `<span class="equity tabular">${ui.eq[1]}%</span>` : ''}${net ? `<span class="tagline tabular ${net > 0 ? 'up' : 'down'}">${signed(net)} this round</span>` : ''}`);
 }
 
 function drawDock() {
@@ -351,7 +401,7 @@ function drawDock() {
       + (canRaise ? btn('raise', sizing ? two(raiseTo >= maxTo ? 'All-in' : open ? 'Bet' : 'Raise to', raiseTo) : open ? 'Bet' : 'Raise', 'primary raise') : '');
   } else if (t.phase !== 'idle' && !h.folded && !h.allIn && !t.runout && t.phase !== 'showdown' && t.phase !== 'corner') {
     html = btn('armFold', 'Check or fold', 'pre', `aria-pressed="${armed === 'fold'}"`) + btn('armCall', 'Call any', 'pre', `aria-pressed="${armed === 'call'}"`) + btn('skip', ICON.skip, 'fit', 'aria-label="Skip ahead"');
-  } else html = btn('skip', `${ICON.skip} Continue`);
+  } else html = btn('skip', ui.hold ? 'Next hand' : `${ICON.skip} Continue`, ui.hold ? 'primary' : '');
   setHTML($('dock'), html);
 }
 
@@ -496,7 +546,7 @@ async function finish(id) {
       <div class="facts"><div><b>${c().me.w}–${c().me.l}${c().me.d ? `–${c().me.d}` : ''}</b><span>Record, ${c().me.ko} KO</span></div><div><b>${out.purse ? brief(out.purse) : '–'}</b><span>Purse</span></div><div><b>${c().pro ? `#${out.rank}` : signed(out.pts - out.ptsBefore)}</b><span>${c().pro ? (out.rankBefore !== out.rank ? `Ranking, was #${out.rankBefore}` : 'Ranking') : 'Rating'}</span></div></div>
       ${t.cards.length ? card : ''}
       <button class="btn primary pinned" data-do="home">Back to the gym</button>`,
-    on: { home: leave }
+    on: { home: () => leave() }
   });
 }
 
@@ -517,9 +567,9 @@ function openFoe() {
 function openMenu() {
   openSheet({
     title: 'Fight menu',
-    render: () => `<div>${settingsHtml()}</div><button class="btn" data-do="log">Hand log</button><button class="btn" data-do="rules">The rules</button><button class="btn danger" data-do="towel">Throw in the towel</button>`,
+    render: () => `<button class="btn" data-do="settings">Settings</button><button class="btn" data-do="log">Hand log</button><button class="btn" data-do="rules">The rules</button><button class="btn" data-do="out">Back to main menu</button><p class="hint" style="text-align:center">The fight is saved. You can go on from here later.</p><button class="btn danger" data-do="towel">Throw in the towel</button>`,
     on: {
-      ...settingsOn, set: k => { settingsOn.set(k); sfx.crowd(app.cfg.sound); drawChrome(); }, rules: openRules,
+      settings: () => openSettings({ back: openMenu, changed }), rules: openRules, out: () => leave(openStart),
       log: () => openSheet({ title: 'Hand log', render: () => `<div class="list">${t.log.slice().reverse().map(l => `<div class="${l.startsWith('—') ? 'hand-rule' : ''}">${esc(l)}</div>`).join('')}</div>` }),
       towel: () => confirm('Throw in the towel?', 'It counts as a stoppage loss.', 'Give up', () => { retire(t); app.save(); answer = null; closeRaise(); finish(++run); })
     }

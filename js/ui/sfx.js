@@ -65,7 +65,7 @@ export const sfx = {
   /** The hall: a low murmur while you're in the ring. */
   crowd(on) {
     if (crowd) { try { crowd.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.2); crowd.src.stop(ctx.currentTime + 1); } catch { /* already stopped */ } crowd = null; }
-    const c = on && !document.hidden && audio();
+    const c = on && app.cfg.ambience && !document.hidden && audio();
     if (!c) return;
     const len = c.sampleRate * 4, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
     let b = 0;

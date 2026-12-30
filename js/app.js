@@ -3,6 +3,8 @@
 // The division's past is big and changes once a week at most, so it has a slot of its own.
 import { upgrade } from './career/career.js';
 import { addGreats, biography, isGreat } from './career/greats.js';
+import { THEMES } from './data/themes.js';
+import { cleanPrefs } from './prefs.js';
 
 const SAVE = 'poke-box-er', PAST = 'poke-box-er:past', PREFS = 'poke-box-er:prefs', GREATS = 'poke-box-er:greats';
 
@@ -27,15 +29,13 @@ function load() {
   return upgrade(c);
 }
 
-export const SPEEDS = [0.7, 1, 1.5, 2.5];
-
 const kept = read(GREATS);
 
 export const app = {
   /** Biographies of the fighters you have retired. They stay when a career is deleted or replaced. */
   greats: Array.isArray(kept) ? kept.filter(isGreat) : [],
   career: load(),
-  cfg: { sound: true, speed: 1, deck: '2color', chat: true, ...read(PREFS) },
+  cfg: cleanPrefs(read(PREFS)),
   onSaveFail: () => {},
   keep(more) {
     const next = addGreats(app.greats, more);
@@ -69,8 +69,10 @@ export const app = {
   /** Multiplier on every pause. */
   pace: () => 1.1 / app.cfg.speed,
   applyPrefs() {
-    document.documentElement.dataset.deck = app.cfg.deck;
-    document.documentElement.style.setProperty('--anim-scale', Math.min(1.5, app.pace()));
+    const root = document.documentElement, { theme, deckStyle } = app.cfg;
+    Object.assign(root.dataset, { theme, tone: THEMES.find(t => t.id === theme).light ? 'light' : 'dark', deck: deckStyle });
+    root.style.setProperty('--anim-scale', Math.min(1.5, app.pace())); // slow means longer pauses, not crawling cards
+    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--bg').trim();
   }
 };
 if (app.career?.retired) app.keep([biography(app.career)]); // retired before this list existed

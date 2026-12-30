@@ -24,7 +24,7 @@ export function openSaves() {
     title: app.career ? 'Saved game' : 'Load a save',
     render: () => `${app.career ? `<p class="muted">The game saves by itself on this device after every action.</p>
       <div class="group"><h3>Move to another device</h3><p class="muted">Save a file here, then load it on the other device. It holds everything: your career, the whole history, your retired fighters, even a fight in progress.</p>
-        <button class="btn primary" data-do="file">Save as a file</button><button class="btn" data-do="copy">Copy as a code</button></div>` : '<p class="muted">On your other device, open More, then Saved game, and save a file.</p>'}
+        <button class="btn primary" data-do="file">Save as a file</button><button class="btn" data-do="copy">Copy as a code</button></div>` : '<p class="muted">On your other device, open Saved game in the main menu and save a file.</p>'}
       <div class="group"><h3>Load a save</h3>${msg ? `<div class="message down" role="alert">${msg}</div>` : ''}
         <div class="row"><button class="btn" data-do="pick">Open a file</button><button class="btn" data-do="paste" aria-expanded="${open}">Paste a code</button></div>
         <input type="file" id="save-file" accept=".txt,text/plain" hidden>

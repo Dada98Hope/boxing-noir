@@ -1,0 +1,36 @@
+// Every release, newest first. The first entry is the version shown in the main menu.
+// When releasing, add an entry here and set the same version in package.json (a test checks they match).
+export const CHANGELOG = [
+  {
+    version: '1.4.0', date: '2026-12-30', title: 'Make it yours',
+    changes: [
+      'All 34 themes from Poker Noir, and the ring takes on their colours.',
+      'Its card designs too: 39 faces, over 70 backs, and pattern backs in 14 colours.',
+      'A Settings screen, with crowd noise, a turn clock, a hand strength bar, two slower speeds, and a choice to wait after every hand.',
+      'A way back to the main menu from your career, even in the middle of a fight. Continue picks up where you left off.',
+      'Version number and this list.'
+    ]
+  },
+  {
+    version: '1.3.1', date: '2026-12-30', title: 'Rest between fights',
+    changes: ['Nobody boxes several times in one week any more. Fighters rest between bouts, and longer after a knockout.']
+  },
+  {
+    version: '1.3.0', date: '2026-12-30', title: 'Your greatest fighters',
+    changes: ['The fighters you retire are kept in their own table, with their records and history, scored like the GOAT ladder.', 'Knockouts are shown next to every record.', 'In fight lists wins are green, losses red and draws white.']
+  },
+  {
+    version: '1.2.0', date: '2026-12-30', title: 'Belts and saves',
+    changes: ['Every title has its own belt, shown wherever a champion is.', 'Move your career to another device with a file or a code.']
+  },
+  {
+    version: '1.1.0', date: '2026-12-30', title: 'A world with a past',
+    changes: ['At least 75 years of boxing happen before your career starts, different every time.', 'A GOAT ladder and a full history of champions, fights and years.', 'Many more names for every country, more venues, and far more faces to choose from.']
+  },
+  {
+    version: '1.0.0', date: '2026-12-30', title: 'First bell',
+    changes: ['A boxing career from sixteen-year-old amateur to world champion, one week at a time.', 'Every fight is heads-up poker: your chips are your health.', 'Opponents with the personalities and brains from Poker Noir.']
+  }
+];
+
+export const VERSION = CHANGELOG[0].version;

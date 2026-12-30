@@ -19,7 +19,6 @@ export const brief = n => (n >= 1e6 ? `$${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1).re
 export const signed = n => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export const chipCard = c => `<span class="chip-card s-${c.s}">${RANK_STR[c.r]}${SUIT_SYM[c.s]}</span>`;
-export const cardFace = (c, cls = '', style = '') => `<div class="card s-${c.s} ${cls}" ${style}><span class="rank">${RANK_STR[c.r]}</span><span class="suit">${SUIT_SYM[c.s]}</span></div>`;
 
 /** A fighter's picture. The player always has a saved look; everyone else's follows from who they are. */
 export const faceOf = (f, week, o = {}) => face(f.look || lookOf(f.id, f.country, ageOf(f, week)), { side: f.look ? 'red' : 'blue', guard: !f.pro, ...o });
