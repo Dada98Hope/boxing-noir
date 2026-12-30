@@ -1,4 +1,4 @@
-// Synthesised sounds: the table ones from Poker Noir, plus bells, punches and a crowd.
+// Synthesised sounds: bells, punches and a crowd.
 import { app } from '../app.js';
 
 let ctx = null, crowd = null;
@@ -48,13 +48,9 @@ function noise(dur, freq, q, vol, delay = 0) {
 const ding = at => { tone(1180, 1.3, 'triangle', 0.09, at); tone(1770, 0.9, 'sine', 0.05, at); tone(2950, 0.4, 'sine', 0.02, at); };
 
 export const sfx = {
-  deal: () => tone(900, 0.04, 'triangle', 0.04, 0, 340),
-  chip: () => { tone(2600, 0.045, 'sine', 0.045); tone(3800, 0.045, 'sine', 0.035, 0.025); },
-  check: () => { tone(210, 0.04, 'triangle', 0.07, 0, 95); tone(210, 0.04, 'triangle', 0.07, 0.085, 95); },
-  fold: () => tone(220, 0.08, 'sine', 0.04, 0, 105),
-  turn: () => tone(640, 0.12, 'sine', 0.045),
+  /** Only air. */
+  miss: () => tone(220, 0.08, 'sine', 0.04, 0, 105),
   tick: () => tone(980, 0.035, 'square', 0.03),
-  allin: () => { tone(320, 0.14, 'sawtooth', 0.045, 0, 660); tone(660, 0.16, 'triangle', 0.045, 0.1); },
   win: () => [523.25, 659.25, 783.99].forEach((f, i) => tone(f, 0.22, 'triangle', 0.05, i * 0.06)),
   heartbeat: n => { for (let i = 0; i < n; i++) { tone(62, 0.16, 'sine', 0.16, i, 42); tone(56, 0.2, 'sine', 0.12, i + 0.24, 38); } },
   bell: (n = 1) => { for (let i = 0; i < n; i++) ding(i * 0.32); },

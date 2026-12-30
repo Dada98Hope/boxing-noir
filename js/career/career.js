@@ -2,7 +2,6 @@
 // object, these functions change it, and the UI saves it afterwards.
 import { divisionOf } from '../data/divisions.js';
 import { NATIONS } from '../data/nations.js';
-import { createBout } from '../engine/bout.js';
 import { createBoxing, punchOf } from '../engine/box.js';
 import { feints, habitPull } from '../engine/boxbot.js';
 import { ANSWER, CRAFT, MOVES, MOVE_NAMES, habitText, planText } from '../data/ringcraft.js';
@@ -33,7 +32,7 @@ export const STAFF = {
 export const TRAINING = {
   road: { name: 'Roadwork', gain: 'Stamina', why: 'Stamina decides how much health you get back between rounds.' },
   spar: { name: 'Sparring', gain: 'Sharpness', why: 'Sharpness decides how much health you start the fight with.' },
-  film: { name: 'Study film', gain: 'Scouting', why: 'Learn how your opponent plays: style, temper, numbers, then how to beat him.' },
+  film: { name: 'Study film', gain: 'Scouting', why: 'Learn how your opponent boxes: style, temper, favourite moves, then how to beat him.' },
   rest: { name: 'Rest', gain: 'Fatigue', why: 'Walk in tired and you start with less health.' },
   work: { name: 'Work a job', gain: 'Money', why: 'Pays the bills until boxing does.' }
 };
@@ -46,7 +45,7 @@ export function createCareer({ first, last, nick, country, division, look, rando
     me: { id: ME, first, last, nick, country, look, born: -START_AGE * YEAR, pro: false, pts: 1000, w: 0, l: 0, d: 0, ko: 0 },
     amateur: null, money: 200, earned: 0, stamina: 30, sharp: 40, fatigue: 0,
     staff: { cutman: 0, coach: 0, scout: 0 }, scouted: {}, met: {}, banned: 0,
-    tend: { hands: 0, vpip: 0, pfr: 0, aggActs: 0, callActs: 0 },
+    moves: {},
     offers: [], fight: null, cup: null, medals: [], history: [], reigns: [], best: 0,
     world: createWorld({ country, division, random }), bout: null
   };
@@ -330,19 +329,18 @@ export function redCorner(c, random = Math.random) {
   return rated.indexOf(c.me) < rated.findIndex(f => f.id === c.fight.foe) ? 0 : 1;
 }
 
-/** Ring walk: turn both camps into a bout. `style` is how it's fought: 'poker' or 'box'. */
-export function openBout(c, random = Math.random, style = 'poker') {
+/** Ring walk: turn both camps into a bout. */
+export function openBout(c, random = Math.random) {
   const f = foeOf(c), mine = condition(c), his = foeCondition(f, c.fight.short || (c.fight.weeks <= 1 && !c.fight.cup));
   const trait = traitFor(f);
   // Better opponents have watched your fights before the first bell.
   const studied = Math.round((c.met[f.id] || 0) + (c.pro ? his.level * trait.iq * 45 : 0));
-  const box = style === 'box';
-  c.bout = (box ? createBoxing : createBout)({
+  c.bout = createBoxing({
     fighters: [
       { name: c.me.last, isHero: true, health: mine.health, corner: mine.corner },
       { name: f.last, ref: f.id, trait, health: his.health, corner: his.corner, met: studied }
     ],
-    rounds: c.fight.rounds, power: divisionOf(c.division).power, amateur: !c.pro, history: { ...(box ? c.moves : c.tend) }, scouted: c.scouted[f.id] || 0, random
+    rounds: c.fight.rounds, power: divisionOf(c.division).power, amateur: !c.pro, history: { ...c.moves }, scouted: c.scouted[f.id] || 0
   });
   c.bout.red = redCorner(c, random);
   return c.bout;
@@ -400,10 +398,7 @@ export function closeBout(c, random = Math.random) {
   if (out.lost.some(isWorld)) for (const t of ['nat', 'cont']) if (c.world.champs[t] === f.id) vacate(c.world, t, c.week); // he has moved up
 
   c.history.unshift({ week: c.week, foe: f.id, name: fullName(f), country: f.country, result, method: o.method, round: o.round, rounds: t.rounds, totals: o.totals, event: fight.event, purse: fight.purse, pro: c.pro, titles: fight.titles });
-  if (t.style === 'box') {
-    c.moves ||= {};
-    for (const [m, n] of Object.entries(t.players[0].did)) c.moves[m] = (c.moves[m] || 0) + n;
-  } else for (const k of Object.keys(c.tend)) c.tend[k] += t.read[k];
+  for (const [m, n] of Object.entries(t.players[0].did)) c.moves[m] = (c.moves[m] || 0) + n;
   c.met[f.id] = (c.met[f.id] || 0) + t.handNum;
   c.fatigue = clamp(c.fatigue + 12 + t.round * 3, 0, 100);
   c.sharp = clamp(c.sharp - 4, 0, 100);
@@ -438,25 +433,15 @@ export function closeBout(c, random = Math.random) {
 const share = v => `${Math.round(v * 100)}%`;
 const TILT = { spew: 'throws wild when hurt', call: 'won’t back off when hurt', scared: 'goes into his shell when hurt' };
 
-/** What the film shows, one entry per level already watched. It depends on how you'll fight him. */
-export function scoutReport(f, level, style = 'poker') {
-  const tr = traitFor(f), out = [];
-  if (style === 'box') return boxReport(tr, level);
-  if (level >= 1) out.push({ title: tr.name, text: tr.desc });
-  if (level >= 2) out.push({ title: 'Temper', text: `${tr.temper[0].toUpperCase()}${tr.temper.slice(1)}, and ${TILT[tr.onTilt]}. ${tr.tiltSens > 1 ? 'Easy to rattle.' : tr.tiltSens < 0.35 ? 'Almost impossible to rattle.' : 'Takes a few good shots to rattle.'}` });
-  if (level >= 3) out.push({ title: 'Numbers', stats: [['Tight', share(tr.tight)], ['Aggressive', share(tr.agg)], ['Bluffs', share(tr.bluff)], ['Calls', share(tr.call)], ['Traps', share(tr.slow)], ['Ring IQ', share(tr.iq)]] });
-  if (level >= 4) out.push({ title: 'How to beat him', text: gamePlan(tr).join(' ') });
-  return out;
-}
-
 /** What his temper does to his boxing. */
 const leanText = lean => {
   const m = lean && Object.keys(lean).reduce((a, b) => (lean[b] > lean[a] ? b : a));
   return m ? ` It shows in the ring: ${{ jab: 'he’s busy with the jab', power: 'he swings hard', body: 'he keeps going to the body', block: 'he covers up early', slip: 'he likes to make you miss', clinch: 'he holds a lot' }[m]}.` : '';
 };
 
-function boxReport(tr, level) {
-  const x = CRAFT[tr.id], out = [], sum = x.mix.reduce((a, b) => a + b, 0), fav = MOVES[x.mix.indexOf(Math.max(...x.mix))];
+/** What the film shows, one entry per level already watched. */
+export function scoutReport(f, level) {
+  const tr = traitFor(f), x = CRAFT[tr.id], out = [], sum = x.mix.reduce((a, b) => a + b, 0), fav = MOVES[x.mix.indexOf(Math.max(...x.mix))];
   if (level >= 1) out.push({ title: x.name, text: x.desc });
   if (level >= 2) out.push({ title: 'Temper', text: `${tr.temper[0].toUpperCase()}${tr.temper.slice(1)}, and ${TILT[tr.onTilt]}. ${tr.tiltSens > 1 ? 'Easy to rattle.' : tr.tiltSens < 0.35 ? 'Almost impossible to rattle.' : 'Takes a few good shots to rattle.'}${leanText(tr.lean)}` });
   if (level >= 3) out.push({ title: 'What he likes to do', stats: MOVES.map((m, i) => [MOVE_NAMES[m], share(x.mix[i] / sum)]) });
@@ -471,27 +456,6 @@ function boxReport(tr, level) {
   return out;
 }
 
-export function gamePlan(tr) {
-  const p = [];
-  if (tr.quirk === 'cbet') p.push('He bets every flop after raising. Call once and he often gives up.');
-  if (tr.quirk === 'steal') p.push('He raises almost anything from the button. Raise him back.');
-  if (tr.quirk === 'limptrap') p.push('Careful when he just calls before the flop: it can be a big pair.');
-  if (tr.quirk === 'checkraise') p.push('His check is bait. Don’t bet thin into it.');
-  if (tr.quirk === 'river') p.push('Expect a bomb on the river. Decide on the turn if you can take it.');
-  if (tr.quirk === 'front') p.push('Get ahead early: he shrinks when he is losing.');
-  if (tr.quirk === 'scared') p.push('Big bets frighten him off almost anything.');
-  if (tr.quirk === 'defend') p.push('He never gives up his big blind. Raise it with real hands only.');
-  if (tr.call > 0.62) p.push('He won’t fold. Bet good hands big and never bluff.');
-  else if (tr.call < 0.38) p.push('He lets go under pressure. Bluff him.');
-  if (tr.bluff > 0.3) p.push('Plenty of his bets are air: call him down with a decent pair.');
-  else if (tr.bluff < 0.12) p.push('He almost never bluffs. When he bets big, get out of the way.');
-  if (tr.slow > 0.42) p.push('Beware when he goes quiet with action behind.');
-  if (tr.tight > 0.56) p.push('He waits for hands, so take the small pots.');
-  if (tr.iq > 0.82) p.push('He adjusts to you. Change your rhythm.');
-  if (!p.length) p.push('No glaring hole. Play your own fight and win the small exchanges.');
-  return p.slice(0, 3);
-}
-
 /* ------------------------------------------------------------- older careers */
 
 /**
@@ -501,10 +465,25 @@ export function gamePlan(tr) {
 export function upgrade(c, random = Math.random) {
   if (!c.world.past) givePast(c, random);
   if ('world' in c.world.champs) splitTitle(c);
+  if (pokerLeft(c)) endPoker(c);
   return c;
 }
 /** Whether a career still has to be brought up to date. */
-export const outdated = c => !c.world.past || 'world' in c.world.champs;
+export const outdated = c => !c.world.past || 'world' in c.world.champs || pokerLeft(c);
+
+/** Fights were poker once. One that was under way starts again as boxing; one that was already over still counts. */
+const pokerLeft = c => !c.moves || (!!c.bout && c.bout.style !== 'box');
+function endPoker(c) {
+  c.moves ||= {};
+  delete c.tend;
+  if (!c.bout || c.bout.style === 'box') return;
+  if (!c.bout.outcome) c.bout = null;
+  else {
+    c.bout.style = 'box';
+    c.bout.took ||= [0, 0];
+    for (const p of c.bout.players) Object.assign(p, { gas: 100, did: {}, held: 0, tells: 0, feints: 0 });
+  }
+}
 
 /** Careers from before there were four world belts: whoever has the one title now has them all. */
 function splitTitle(c) {

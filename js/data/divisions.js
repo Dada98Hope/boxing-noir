@@ -1,4 +1,4 @@
-// Weight classes. `power` sets the blinds: heavier men, bigger punches (engine/bout.js).
+// Weight classes. Heavier men hit harder (`power`, engine/box.js).
 export const DIVISIONS = [
   { id: 'fly', name: 'Flyweight', limit: '50.8 kg / 112 lb', power: 'light', pay: 0.7 },
   { id: 'bantam', name: 'Bantamweight', limit: '53.5 kg / 118 lb', power: 'light', pay: 0.75 },
@@ -11,11 +11,6 @@ export const DIVISIONS = [
   { id: 'heavy', name: 'Heavyweight', limit: 'over 90.7 kg / 200 lb', power: 'heavy', pay: 1.8 }
 ];
 export const POWER_NOTE = {
-  light: 'Quick hands, small blinds (1/2). Fights often go to the cards.',
-  middle: 'Blinds start at 1/2 and rise to 1/3 in the second half.',
-  heavy: 'Big punches, big blinds (1/3). Most fights end early.'
-};
-export const BOX_NOTE = {
   light: 'Quick hands, lighter punches. Fights often go to the cards.',
   middle: 'Solid punches. About half the fights end early.',
   heavy: 'Big punches. Most fights end early.'

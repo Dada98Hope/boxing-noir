@@ -1,4 +1,4 @@
-// How each of the sixty styles boxes when the fight is boxing instead of poker.
+// How each of the sixty styles boxes.
 // `mix` is how often he likes each move, in the order of MOVES. `habit` is what gives him
 // away: after the first thing he tends to do the second. How strong it is depends on his ring IQ.
 // Some have a second plan: from a certain moment (PLAN_B) they like some moves more and others less.

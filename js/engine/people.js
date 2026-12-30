@@ -1,5 +1,4 @@
-// Turns a playing style and a temperament into one particular person, the way
-// Poker Noir does: everything finer follows from the seed, so nothing else needs saving.
+// Turns a style and a temperament into one particular person: everything finer follows from the seed, so nothing else needs saving.
 import { PERSONALITIES, TEMPERS } from '../data/styles.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -31,13 +30,9 @@ export function traitOf(style, temper, seed) {
   const base = styleOf(style), mood = temperOf(temper);
   return {
     ...base, iq: iqOf(style, seed), temper, lean: mood.lean || null,
-    tight: around(base.tight, 0.10, 'tight', 0.16, 0.80), agg: around(base.agg, 0.12, 'agg', 0.16, 0.96),
-    bluff: around(base.bluff, 0.10, 'bluff', 0.03, 0.60), call: around(base.call, 0.12, 'call', 0.18, 0.92),
-    slow: around(base.slow, 0.12, 'slow', 0.03, 0.80), size: around(base.size, 0.18, 'size', 0.30, 1.35),
-    tempo: around(base.tempo, 0.24, 'tempo', 0.58, 1.65), tiltSens: clamp(around(base.tiltSens, 0.5, 'tilt', 0.1, 2) * (mood.tilt ?? 1), 0.1, 2.2),
-    // What happens when they lose their cool. Nobody can walk out of a ring, so it's one of these three.
-    onTilt: mood.onTilt && h('mood') < 0.6 ? mood.onTilt : weighted([['spew', 4], ['call', 3], ['scared', 2]], h('ontilt')),
-    patience: clamp(0.25 + base.tight * 0.6 + (h('patience') - 0.5) * 0.5, 0.05, 1),
-    nerve: clamp(0.35 + (mood.nerve ?? 0) + base.agg * 0.5 + (h('nerve') - 0.5) * 0.5, 0.05, 1)
+    agg: around(base.agg, 0.12, 'agg', 0.16, 0.96), bluff: around(base.bluff, 0.10, 'bluff', 0.03, 0.60),
+    tiltSens: clamp(around(base.tiltSens, 0.5, 'tilt', 0.1, 2) * (mood.tilt ?? 1), 0.1, 2.2),
+    // What happens when he loses his cool.
+    onTilt: mood.onTilt && h('mood') < 0.6 ? mood.onTilt : weighted([['spew', 4], ['call', 3], ['scared', 2]], h('ontilt'))
   };
 }

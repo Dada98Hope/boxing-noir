@@ -21,7 +21,7 @@ let draft = null;
 export function openStart() {
   $('gym').hidden = $('ring').hidden = true;
   $('start').hidden = false;
-  $('start').innerHTML = `<div class="scroll"><div class="brand"><h1>Poke-Box-Er</h1><p>Your chips are your health. Start at sixteen, win the world title at the card table.</p></div>
+  $('start').innerHTML = `<div class="scroll"><div class="brand"><h1>Boxing Noir</h1><p>Read your man, pick your punches. From sixteen-year-old amateur to undisputed champion.</p></div>
     ${app.career ? resume(app.career) : ''}<button class="btn ${app.career ? '' : 'primary'}" data-do="new">New career</button><button class="btn" data-do="greats">Your greatest fighters</button><button class="btn" data-do="saves">${app.career ? 'Saved game' : 'Load a save'}</button>
     <div class="two"><button class="btn" data-do="settings">Settings</button><button class="btn" data-do="rules">The rules</button></div>
     <button class="version tabular" data-do="changelog">Version ${VERSION} · What’s new</button></div>`;

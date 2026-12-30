@@ -2,6 +2,16 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '2.0.0', date: '2026-12-30', title: 'Gloves only',
+    changes: [
+      'Poke-Box-Er is now called Boxing Noir. It has a new address to go with it, ending in boxing-noir. Careers and save files work as before.',
+      'The poker is gone. Every fight is boxing now: read your man and pick the move that beats his.',
+      'Your career goes on as it was, with every record, belt and rival. If you were in the middle of a poker fight, that fight starts again as boxing.',
+      'The settings for cards are gone too, and the rules only explain what you need.',
+      'Thirteen app icons, all boxing. Eight that were cards or chips are gone, seven others are redrawn. An icon already on your home screen stays as it is.'
+    ]
+  },
+  {
     version: '1.13.0', date: '2026-12-30', title: 'New blood',
     changes: [
       'Thirty new styles, sixty in all: the Finisher, the Old Fox, the Matador, the Lumberjack, the Trickster and many more.',

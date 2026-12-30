@@ -1,25 +1,24 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="noir" data-tone="dark" data-deck="2color">
+<html lang="en" data-theme="noir" data-tone="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
   <meta name="theme-color" content="#07080A">
-  <meta name="description" content="A boxing career where every fight is a heads-up poker match and your chips are your health.">
+  <meta name="description" content="A boxing career from sixteen-year-old amateur to undisputed champion. Read your man, pick your punches.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Poke-Box-Er">
-  <title>Poke-Box-Er</title>
+  <meta name="apple-mobile-web-app-title" content="Boxing Noir">
+  <title>Boxing Noir</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/spade.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/spade-180.png">
+  <link rel="icon" href="icons/glove.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/glove-180.png">
   <link rel="stylesheet" href="css/themes.css">
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/sheet.css">
   <link rel="stylesheet" href="css/ring.css">
-  <link rel="stylesheet" href="css/cards.css">
   <link rel="stylesheet" href="css/gym.css">
 </head>
 <body>
@@ -37,25 +36,18 @@
       <div class="canvas">
         <i class="post tl"></i><i class="post tr"></i><i class="post bl"></i><i class="post br"></i>
         <button class="corner foe blue" id="corner-foe" aria-label="About your opponent"><span class="face"></span><span class="who"><span class="who-top"><span class="who-name"></span><span class="health tabular"></span></span><span class="life"><i class="lag"></i><i class="now"></i><i class="extra"></i></span><span class="gas-row"><span class="gas" role="img"></span><span class="gas-num tabular" aria-hidden="true"></span></span><span class="who-foot"></span></span></button>
-        <div class="foe-cards" id="foe-cards"></div>
         <div class="say" id="say" role="status" hidden></div>
-        <div class="centre"><div class="pot" id="pot"></div><div class="board" id="board"></div><div class="feed" id="feed" role="status"></div><button class="guide-btn" id="guide-btn">What beats what?</button></div>
-        <div class="hand"><div class="hero-meta" id="hero-meta"></div><div class="hero-cards" id="hero-cards"></div><div class="rank-bar" id="rank-bar" aria-hidden="true"></div></div>
+        <div class="centre"><div class="board" id="board"></div><div class="feed" id="feed" role="status"></div><button class="guide-btn" id="guide-btn">What beats what?</button></div>
         <div class="corner you red" id="corner-you"><span class="face"></span><span class="who"><span class="who-top"><span class="who-name"></span><span class="health tabular"></span></span><span class="life"><i class="lag"></i><i class="now"></i><i class="extra"></i></span><span class="gas-row"><span class="gas" role="img"></span><span class="gas-num tabular" aria-hidden="true"></span></span><span class="who-foot"></span></span></div>
       </div>
       <div id="fx" aria-hidden="true"></div>
     </main>
-    <div class="tray" id="raise-tray" hidden>
-      <div class="tray-head"><span id="raise-hand"></span><strong class="tabular" id="raise-value"></strong><button class="icon-btn small" id="raise-close" aria-label="Close bet sizing"></button></div>
-      <div class="presets" id="raise-presets"></div>
-      <div class="raise-slide"><button class="step" id="raise-minus" aria-label="Bet less">−</button><input type="range" id="raise-slider" min="0" max="1000" aria-label="Bet size"><button class="step" id="raise-plus" aria-label="Bet more">+</button></div>
-    </div>
     <footer class="dock" id="dock"></footer>
   </section>
 
   <dialog id="sheet"></dialog>
   <div id="toast" role="status" popover="manual"></div>
-  <noscript>Poke-Box-Er needs JavaScript.</noscript>
+  <noscript>Boxing Noir needs JavaScript.</noscript>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
