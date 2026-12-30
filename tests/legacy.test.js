@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { closeBout, createCareer, isFightWeek, openBout, sign, spendWeek, turnPro, upgrade, yearOf } from '../public/js/career/career.js';
 import { FORMULA, boutsOf, countryTable, everyone, goatPoints, goats, ledger, lineage, personOf, recordBook, statsOf, yearbook } from '../public/js/career/legacy.js';
-import { ME, YEAR, createWorld, fullName, ranking } from '../public/js/career/world.js';
+import { ME, ORGS, YEAR, createWorld, fullName, isWorld, logFight, ranking, unpack } from '../public/js/career/world.js';
 import { NATIONS } from '../public/js/data/nations.js';
 import { FEATURES, face, lookOf } from '../public/js/ui/face.js';
 
 const make = () => createCareer({ first: 'Jan', last: 'Novak', nick: 'Test', country: 'CZ', division: 'welter', look: {} });
 const c = make();
 const proFight = (career, winner, title = null) => {
-  sign(career, { ...career.offers.at(-1), weeks: 1, titles: title ? [title] : [], ...(title ? { foe: career.world.champs[title] } : {}) });
+  sign(career, { ...career.offers.at(-1), weeks: 1, titles: title ? Object.keys(career.world.champs).filter(t => isWorld(t) && career.world.champs[t] === career.world.champs[title]) : [], ...(title ? { foe: career.world.champs[title] } : {}) });
   while (!isFightWeek(career)) spendWeek(career, 'rest');
   const foe = career.fight.foe, t = openBout(career);
   t.outcome = { winner, method: 'KO', round: 2, hand: 1, totals: [10, 9] };
@@ -40,7 +40,8 @@ test('records are made fight by fight, and the books agree with them', () => {
 });
 
 test('reigns follow on from each other', () => {
-  for (const t of ['nat', 'cont', 'world']) {
+  assert.ok(lineage(c, 'world').length > 5 && lineage(c, 'world')[0].to === (1963 - 2027) * YEAR, 'one title until 1963');
+  for (const t of ['nat', 'cont', ...ORGS]) {
     const reigns = lineage(c, t).reverse();
     assert.ok(reigns.length > 20, `${t}: ${reigns.length}`);
     reigns.forEach((r, i) => {
@@ -78,20 +79,20 @@ test('your own fights and titles go into the books', () => {
   assert.equal(statsOf(x, ME).w, 1);
   assert.equal(boutsOf(x, beaten)[0].foe, ME);
   assert.equal(boutsOf(x, beaten)[0].result, 'L');
-  const champ = x.world.champs.world;
-  proFight(x, 0, 'world');
+  const champ = x.world.champs.wbc;
+  proFight(x, 0, 'wbc');
   const me = statsOf(x, ME);
   assert.deepEqual([me.w, me.world.won, me.champs, me.titleW], [2, 1, 1, 1]);
-  assert.equal(lineage(x, 'world')[1].id, champ);
-  assert.notEqual(lineage(x, 'world')[1].to, null);
+  assert.equal(lineage(x, 'wbc')[1].id, champ);
+  assert.notEqual(lineage(x, 'wbc')[1].to, null);
   // Lose it again: a defence that failed is no defence.
-  sign(x, { ...x.offers.at(-1), weeks: 1, titles: ['world'] });
+  sign(x, { ...x.offers.at(-1), weeks: 1, titles: ORGS.filter(t => x.world.champs[t] === ME) });
   while (!isFightWeek(x)) spendWeek(x, 'rest');
   const t = openBout(x);
   t.outcome = { winner: 1, method: 'Decision', round: 12, hand: 1, totals: [110, 118] };
   closeBout(x);
   assert.equal(statsOf(x, ME).world.def, 0);
-  assert.equal(lineage(x, 'world')[0].id, x.world.champs.world);
+  assert.equal(lineage(x, 'wbc')[0].id, x.world.champs.wbc);
 });
 
 test('a career from before the past existed gets one and loses nothing', () => {
@@ -107,7 +108,7 @@ test('a career from before the past existed gets one and loses nothing', () => {
   const map = ledger(x);
   for (const f of ranking(x.world)) assert.deepEqual([map.get(f.id).w, map.get(f.id).l, map.get(f.id).ko], [f.w, f.l, Math.max(f.ko, map.get(f.id).ko)], fullName(f));
   assert.deepEqual([statsOf(x, ME).w, statsOf(x, ME).l], [1, 1]);
-  assert.equal(lineage(x, 'world')[0].id, x.world.champs.world);
+  assert.equal(lineage(x, 'wba')[0].id, x.world.champs.wba);
   for (let i = 0; i < 60; i++) spendWeek(x, 'rest');
   assert.ok(ledger(x).size > 600);
 });
@@ -140,4 +141,26 @@ test('nobody boxes twice within a month, and nobody boxes every week', () => {
     assert.ok((year[key] = (year[key] || 0) + 1) <= 13);
   }
   assert.ok(fights.length / 4 / 75 > 200, 'there is still plenty of boxing');
+});
+
+test('the log remembers which belts were at stake', () => {
+  const w = { past: { fights: [] } };
+  logFight(w, { week: 5, a: 'f1', b: 'f2', method: 'KO', round: 7, rounds: 12, titles: ['wba', 'wbo'], held: 3 });
+  logFight(w, { week: 6, a: 'f1', b: 'f2', method: 'Draw', round: 15, rounds: 15, titles: ['world'], held: 1 });
+  logFight(w, { week: 7, a: 'f1', b: 'f2', method: 'Decision', round: 8, rounds: 8 });
+  assert.deepEqual([3, 7, 11].map(i => unpack(w.past.fights[i])), [
+    { method: 'KO', title: 'world', belts: ['wba', 'wbo'], round: 7, rounds: 12, held: 3 },
+    { method: 'Draw', title: 'world', belts: ['world'], round: 15, rounds: 15, held: 1 },
+    { method: 'Decision', title: null, belts: [], round: 8, rounds: 8, held: 0 }]);
+});
+
+test('collecting belts is one time as champion, and undisputed counts once', () => {
+  const at = (t, from, to, more) => ({ t, id: 'f1', from, to, def: 0, ...more });
+  const f = { id: 'f1', first: 'A', last: 'B', country: 'CZ', born: -2000, pro: true };
+  const book = reigns => ledger({ id: String(Math.random()), week: 200, pro: false, world: { list: [f], past: { from: 0, people: [], fights: [1, 1, 2, 1 << 0 | 8 << 4 | 8 << 8], reigns: reigns[0].t === 'world' ? reigns : [...ORGS.map(t => ({ t, id: 'f9', from: 0, to: 10, def: 0 })), ...reigns] } } }).get('f1');
+  let s = book([at('wba', 10, 100), at('wbc', 30, 100), at('ibf', 50, 100), at('wbo', 50, 60), at('wbo', 120, null)]);
+  assert.deepEqual([s.world.won, s.extra, s.undisputed, s.worldWeeks, s.longest], [2, 3, 1, 170, 90]);
+  assert.deepEqual(s.belts, { wba: 1, wbc: 1, ibf: 1, wbo: 2 });
+  s = book([at('world', 10, 80), ...ORGS.map(t => at(t, 80, null, { split: 1 }))]); // the old title splits in his hands
+  assert.deepEqual([s.world.won, s.extra, s.undisputed, s.worldWeeks], [1, 0, 0, 190]);
 });

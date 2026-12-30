@@ -2,13 +2,13 @@
 // next, wait for you or the bot, and show what it did.
 import { app } from '../app.js';
 import { closeBout, foeOf, scoutReport } from '../career/career.js';
-import { TITLES, fullName } from '../career/world.js';
+import { TITLES, andList, fullName, titleWords } from '../career/world.js';
 import { LINES } from '../data/lines.js';
 import { decide, thinkTime } from '../engine/bot.js';
 import { act, allInWord, corner, dealStreet, health, legal, limitFor, retire, ropes, roundNet, settle, startHand, totals } from '../engine/bout.js';
 import { RANK_PLURAL, RANK_STR, bestHand, equities, handRank } from '../engine/cards.js';
 import { cardBack, cardFace } from './cardView.js';
-import { belt, $, ICON, brief, chipCard, esc, faceOf, moved, plural, setHTML, signed, toast } from './dom.js';
+import { belt, beltPics, $, ICON, brief, chipCard, esc, faceOf, moved, plural, setHTML, signed, toast } from './dom.js';
 import { confirm, openGym, openRules } from './gym.js';
 import { openSettings } from './settings.js';
 import { closeSheet, isSheetOpen, openSheet } from './sheet.js';
@@ -581,8 +581,8 @@ async function finish(id) {
     title: out.result === 'W' ? 'You won' : out.result === 'L' ? 'You lost' : 'A draw', locked: true,
     render: () => `<div class="duel"><div><div class="face ${sideOf(0)}">${faceOf(c().me, week, { health: last, side: sideOf(0) })}</div><b>You</b><span class="muted tabular">${last} left</span></div><div><div class="face ${sideOf(1)}">${faceOf(f, week, { health: theirs, side: sideOf(1) })}</div><b>${esc(f.last)}</b><span class="muted tabular">${theirs} left</span></div></div>
       <div class="verdict">${how}</div>
-      ${out.won.map(b => `<div class="new-belt ${b}">${belt(b, 'big')}<b>New ${TITLES[b].toLowerCase()} champion</b></div>`).join('')}
-      ${out.lost.map(b => `<div class="message">${belt(b)}You lost the ${TITLES[b].toLowerCase()} title.</div>`).join('')}
+      ${out.won.length ? `<div class="new-belt ${out.won[0]}"><div class="pics">${out.won.map(b => belt(b, 'big')).join('')}</div><b>${out.undisputed ? 'Undisputed world champion' : `New ${andList(out.won.map(b => (TITLES[b] === TITLES[b].toUpperCase() ? TITLES[b] : TITLES[b].toLowerCase())))} champion`}</b></div>` : ''}
+      ${out.lost.length ? `<div class="message">${beltPics(out.lost)}You lost the ${titleWords(out.lost)}.</div>` : ''}
       ${medal ? `<div class="message">${medal} at the ${out.cup}</div>` : out.next ? `<div class="message">Through to the ${out.next.toLowerCase()}, next week.</div>` : out.cup ? `<div class="message">Out of the ${out.cup}.</div>` : ''}
       ${out.banned ? `<div class="message">Doctor’s orders: no fights or sparring for ${plural(out.banned, 'week')}.</div>` : ''}
       <div class="facts"><div><b>${c().me.w}–${c().me.l}${c().me.d ? `–${c().me.d}` : ''}</b><span>Record, ${c().me.ko} KO</span></div><div><b>${out.purse ? brief(out.purse) : '–'}</b><span>Purse</span></div><div><b>${c().pro ? `#${out.rank} ${moved(out.rankBefore - out.rank)}` : signed(out.pts - out.ptsBefore)}</b><span>${c().pro ? (out.rankBefore !== out.rank ? `Ranking, was #${out.rankBefore}` : 'Ranking') : 'Rating'}</span></div></div>

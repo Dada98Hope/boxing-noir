@@ -37,11 +37,12 @@ select.field { appearance: none; -webkit-appearance: none; font: 500 16px var(--
 .belts { display: flex; flex-wrap: wrap; gap: 5px; }
 .belt-pic { display: inline-block; width: 31px; height: 13px; margin-right: 5px; vertical-align: -2px; stroke-width: 1; }
 .belt-pic.big { width: 144px; height: 60px; margin: 0; }
-.nat { --belt: #5DC792; } .cont { --belt: #86B2FF; } .world { --belt: var(--gold); }
+.nat { --belt: #5DC792; } .cont { --belt: #86B2FF; } :is(.world, .wba, .wbc, .ibf, .wbo) { --belt: var(--gold); }
 [data-tone="light"] .nat { --belt: #1B7347; } [data-tone="light"] .cont { --belt: #2A57B0; }
 .belt { display: inline-flex; align-items: center; padding: 4px 8px 4px 6px; border-radius: 999px; white-space: nowrap; background: color-mix(in srgb, var(--belt) 13%, var(--surface)); border: 1px solid color-mix(in srgb, var(--belt) 55%, transparent); color: var(--belt); font-size: 12.5px; font-weight: 800; }
 .belt .belt-pic { margin-right: 4px; }
 .won { margin-right: 9px; white-space: nowrap; } .won .belt-pic { margin-right: 3px; }
+.new-belt .pics { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; } .new-belt .pics:has(> :nth-child(2)) .belt-pic { width: 104px; height: 43px; }
 .new-belt { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--belt); font-size: 16px; }
 .table-row > b:first-child .belt-pic { margin: 0; }
 .seg .belt-pic { margin: 3px 0 1px; }

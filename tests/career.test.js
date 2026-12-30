@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCareer, spendWeek, sign, isFightWeek, openBout, closeBout, canTurnPro, turnPro, age, cupsAhead, enterCup, canDo, rankOf, beltsOf, hire, scoutReport, refreshOffers, retire, wages, winStreak, redCorner, movedOf } from '../public/js/career/career.js';
-import { byId, ranking, ME } from '../public/js/career/world.js';
+import { createCareer, spendWeek, sign, isFightWeek, openBout, closeBout, canTurnPro, turnPro, age, cupsAhead, enterCup, canDo, rankOf, beltsOf, hire, scoutReport, refreshOffers, retire, wages, winStreak, redCorner, movedOf, upgrade } from '../public/js/career/career.js';
+import { ME, ORGS, byId, isWorld, ranking, worldBelts } from '../public/js/career/world.js';
 
 const make = () => createCareer({ first: 'Jan', last: 'Novak', nick: 'Test', country: 'CZ', division: 'welter', look: {} });
 /** Decide a bout without playing it. */
@@ -63,22 +63,24 @@ test('professional from 18, all the way to a world title and back', () => {
   assert.ok(turnPro(c) >= 1000);
   assert.ok(c.offers.every(o => o.purse > 0 && o.rounds >= 4));
   let fights = 0;
-  while (!beltsOf(c).includes('world') && fights++ < 80) {
+  while (!beltsOf(c).some(isWorld) && fights++ < 80) {
     const o = c.offers.find(x => x.titles.length) || c.offers.at(-1);
     sign(c, o);
     camp(c);
     finish(c, 0);
   }
-  assert.ok(beltsOf(c).includes('world'), 'winning everything leads to the world title');
+  assert.ok(beltsOf(c).some(isWorld), 'winning everything leads to the world title');
   assert.ok(fights >= 14 && fights <= 45, `took ${fights} fights`);
   assert.ok(c.earned > 100000);
-  while (!c.offers.some(o => o.titles.includes('world'))) refreshOffers(c);
-  sign(c, c.offers.find(o => o.titles.includes('world')));
+  const had = worldBelts(c.world, ME), defence = o => /defence/.test(o.event) && o.titles.some(isWorld);
+  while (!c.offers.some(defence)) refreshOffers(c);
+  sign(c, c.offers.find(defence));
+  assert.deepEqual(c.fight.titles, had, 'he puts up all he has');
   const foe = c.fight.foe;
   camp(c);
-  assert.deepEqual(finish(c, 1).lost, ['world']);
-  assert.equal(c.world.champs.world, foe);
-  assert.notEqual(c.reigns.find(r => r.title === 'world').to, null);
+  assert.deepEqual(finish(c, 1).lost, had);
+  assert.ok(had.every(t => c.world.champs[t] === foe));
+  assert.ok(c.reigns.filter(r => isWorld(r.title)).every(r => r.to !== null));
 });
 
 test('the division keeps going for thirty years', () => {
@@ -86,7 +88,7 @@ test('the division keeps going for thirty years', () => {
   for (let i = 0; i < 1600 && !c.retired; i++) { c.money = 1000; spendWeek(c, 'rest'); }
   assert.equal(c.retired, true);
   assert.equal(c.world.list.filter(f => f.pro).length >= 120, true);
-  for (const k of ['nat', 'cont', 'world']) assert.ok(byId(c.world, c.world.champs[k]), k);
+  for (const k of ['nat', 'cont', ...ORGS]) assert.ok(byId(c.world, c.world.champs[k]), k);
   assert.equal(new Set(c.world.list.map(f => f.id)).size, c.world.list.length);
   const top = ranking(c.world);
   assert.ok(top[0].pts > 1650 && top[0].pts < 2700, `top is ${top[0].pts}`);
@@ -186,33 +188,36 @@ test('the champion or the higher-ranked man has the red corner, and amateurs dra
   c.pro = c.me.pro = true;
   const foe = c.world.list.find(f => f.pro), other = c.world.list.find(f => f.pro && f !== foe);
   c.fight = { foe: foe.id, titles: [] };
-  Object.assign(c.world.champs, { nat: null, cont: null, world: other.id });
+  Object.assign(c.world.champs, { nat: null, cont: null, wba: other.id, wbc: other.id, ibf: null, wbo: null });
   c.me.pts = foe.pts + 50;
   assert.equal(redCorner(c), 0);
   c.me.pts = foe.pts - 50;
   assert.equal(redCorner(c), 1);
-  c.fight.titles = ['world'];
-  c.world.champs.world = 'me'; // the belt counts for more than the ranking
+  c.fight.titles = ['wba', 'wbc'];
+  Object.assign(c.world.champs, { wba: 'me', wbc: 'me' }); // the belt counts for more than the ranking
   assert.equal(redCorner(c), 0);
-  c.world.champs.world = foe.id;
+  c.world.champs.wba = foe.id; // one each: the ranking decides
+  c.me.pts = foe.pts - 50;
+  assert.equal(redCorner(c), 1);
+  c.world.champs.wbc = foe.id;
   c.me.pts = foe.pts + 50;
   assert.equal(redCorner(c), 1);
-  c.world.champs.world = null; // vacant: back to the ranking
+  Object.assign(c.world.champs, { wba: null, wbc: null }); // vacant: back to the ranking
   assert.equal(redCorner(c), 0);
 });
 
 test('champions have their place in the rankings, you included', () => {
   const c = make(), w = c.world, pros = w.list.filter(f => f.pro).sort((a, b) => a.pts - b.pts);
-  Object.assign(w.champs, { world: pros[0].id, cont: pros[1].id, nat: pros[2].id }); // the three worst of them all
+  Object.assign(w.champs, { wba: pros[0].id, wbc: pros[0].id, ibf: pros[0].id, wbo: pros[3].id, cont: pros[1].id, nat: pros[2].id }); // the three worst of them all
   const order = ranking(w), at = id => order.findIndex(f => f.id === id) + 1;
-  assert.deepEqual([at(pros[0].id), at(pros[1].id), at(pros[2].id)], [1, 10, 20]);
+  assert.deepEqual([at(pros[0].id), at(pros[3].id), at(pros[1].id), at(pros[2].id)], [1, 2, 10, 20]);
   assert.equal(new Set(order).size, pros.length);
   c.pro = c.me.pro = true;
   c.me.pts = 900;
-  w.champs.world = ME;
+  w.champs.ibf = w.champs.wbc = ME;
   assert.equal(rankOf(c), 1);
   w.champs.nat = pros.at(-1).id; // a belt never pulls anyone down
-  assert.equal(ranking(w, c.me)[1], pros.at(-1));
+  assert.equal(ranking(w, c.me)[3].pts, pros.at(-1).pts);
 });
 
 test('the rankings remember who moved in the last four weeks', () => {
@@ -222,4 +227,56 @@ test('the rankings remember who moved in the last four weeks', () => {
   assert.equal(c.ranks.length, 5);
   assert.deepEqual(c.ranks[0], seen[3]);
   seen[7].forEach((id, i) => assert.equal(movedOf(c, id, i + 1), seen[3].includes(id) ? seen[3].indexOf(id) - i : 'new'));
+});
+
+test('champions meet for each other\'s belts, up to all four', () => {
+  const c = make(), w = c.world, [a, b] = ranking(w).filter(f => !(f.free > 0));
+  c.pro = c.me.pro = true;
+  c.me.pts = 1800;
+  c.history = [{ result: 'W', pro: true, foe: 'x' }];
+  Object.assign(w.champs, { wba: ME, wbc: ME, ibf: a.id, wbo: a.id, nat: null, cont: null });
+  c.reigns = ['wba', 'wbc'].map(title => ({ title, from: 0, to: null, defences: 0 }));
+  let o;
+  while (!o) { refreshOffers(c); o = c.offers.find(x => x.foe === a.id); }
+  assert.deepEqual([...o.titles].sort(), [...ORGS].sort());
+  assert.equal(o.event, 'Undisputed title fight');
+  w.champs.wbo = b.id;
+  c.offers = [];
+  for (o = null; !o; refreshOffers(c)) o = c.offers.find(x => x.foe === b.id);
+  assert.deepEqual([o.titles, o.event], [['wba', 'wbc', 'wbo'], 'Unification fight']);
+  sign(c, { ...o, weeks: 1 });
+  camp(c);
+  let out = finish(c, 0);
+  assert.deepEqual([out.won, out.undisputed], [['wbo'], false]);
+  assert.deepEqual(c.reigns.map(r => r.defences), [1, 1, 0]);
+  c.offers = [];
+  sign(c, { ...o, foe: w.champs.ibf, titles: [...ORGS], weeks: 1 });
+  camp(c);
+  out = finish(c, 0);
+  assert.deepEqual([out.won, out.undisputed, worldBelts(w, ME).length], [['ibf'], true, 4]);
+  for (let i = 0; i < 60; i++) { c.money = 1000; spendWeek(c, 'rest'); }
+  assert.equal(worldBelts(w, ME).length, 4, 'nobody takes them from you outside the ring');
+});
+
+test('the one world title of an older career becomes four belts in the same hands', () => {
+  for (const mine of [true, false]) {
+    const c = make(), w = c.world, foe = ranking(w)[0].id, champ = mine ? ME : foe;
+    c.pro = c.me.pro = true;
+    for (const t of ORGS) delete w.champs[t];
+    w.champs.world = champ;
+    w.past.reigns = w.past.reigns.filter(r => !ORGS.includes(r.t));
+    w.past.reigns.push({ t: 'world', id: champ, from: -30, to: null, def: 2 });
+    if (mine) c.reigns.push({ title: 'world', from: -30, to: null, defences: 2 });
+    c.fight = { foe, rounds: 12, weeks: 3, week: 3, signed: 0, purse: 1, venue: 'x', event: mine ? 'World title defence' : 'World title fight', titles: ['world'] };
+    c.offers = [];
+    upgrade(c); upgrade(c);
+    assert.deepEqual(worldBelts(w, champ), ORGS);
+    assert.ok(!('world' in w.champs));
+    assert.deepEqual([c.fight.titles, c.fight.event], [ORGS, mine ? 'Undisputed title defence' : 'Undisputed title fight']);
+    assert.equal(c.reigns.filter(r => r.to === null).length, mine ? 4 : 0);
+    camp(c);
+    const out = finish(c, 0);
+    assert.equal(out.won.length, mine ? 0 : 4);
+    assert.equal(worldBelts(w, ME).length, 4);
+  }
 });
