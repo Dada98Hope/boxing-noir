@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCareer, spendWeek, sign, isFightWeek, openBout, closeBout, canTurnPro, turnPro, age, cupsAhead, enterCup, canDo, rankOf, beltsOf, hire, scoutReport, refreshOffers, retire, wages, winStreak } from '../public/js/career/career.js';
+import { createCareer, spendWeek, sign, isFightWeek, openBout, closeBout, canTurnPro, turnPro, age, cupsAhead, enterCup, canDo, rankOf, beltsOf, hire, scoutReport, refreshOffers, retire, wages, winStreak, redCorner } from '../public/js/career/career.js';
 import { byId, ranking, ME } from '../public/js/career/world.js';
 
 const make = () => createCareer({ first: 'Jan', last: 'Novak', nick: 'Test', country: 'CZ', division: 'welter', look: {} });
@@ -177,4 +177,26 @@ test('an opponent has had his rest by fight night, and rests after it', () => {
       if (f) assert.ok(f.free > night + 1);
     } else spendWeek(c, 'rest');
   }
+});
+
+test('the champion or the higher-ranked man has the red corner, and amateurs draw for it', () => {
+  const c = createCareer({ first: 'A', last: 'B', nick: '', country: 'GB', division: 'welter', look: null });
+  c.fight = { foe: c.world.list[0].id, titles: [] };
+  assert.deepEqual([redCorner(c, () => 0.1), redCorner(c, () => 0.9)], [0, 1]);
+  c.pro = c.me.pro = true;
+  const foe = c.world.list.find(f => f.pro), other = c.world.list.find(f => f.pro && f !== foe);
+  c.fight = { foe: foe.id, titles: [] };
+  c.world.champs.world = other.id;
+  c.me.pts = foe.pts + 50;
+  assert.equal(redCorner(c), 0);
+  c.me.pts = foe.pts - 50;
+  assert.equal(redCorner(c), 1);
+  c.fight.titles = ['world'];
+  c.world.champs.world = 'me'; // the belt counts for more than the ranking
+  assert.equal(redCorner(c), 0);
+  c.world.champs.world = foe.id;
+  c.me.pts = foe.pts + 50;
+  assert.equal(redCorner(c), 1);
+  c.world.champs.world = null; // vacant: back to the ranking
+  assert.equal(redCorner(c), 0);
 });
