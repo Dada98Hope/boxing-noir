@@ -25,17 +25,20 @@
 }
 .canvas::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--scanline); pointer-events: none; z-index: 20; }
 [data-tone="light"] .canvas { --vignette: .08; }
+/* You are always at the bottom, in whichever corner you were given. */
+.canvas { --you: var(--red); --foe: var(--blue); }
+.canvas.swap { --you: var(--blue); --foe: var(--red); }
 /* On the mat, small print needs more contrast than on a plain surface. */
 .canvas { --text-2: color-mix(in srgb, var(--text-1) 92%, transparent); --good: #7FEBA8; --bad: #FFADA8; }
 [data-tone="light"] .canvas { --good: #0B4F29; --bad: #8A1B19; }
 .post { position: absolute; width: 24px; height: 24px; border-radius: 6px; background: #D7DAE1; box-shadow: 0 2px 6px rgb(0 0 0 / .6); }
-.post.tl { top: -3px; left: -3px; } .post.tr { top: -3px; right: -3px; background: var(--blue); }
-.post.bl { bottom: -3px; left: -3px; background: var(--red); } .post.br { bottom: -3px; right: -3px; }
+.post.tl { top: -3px; left: -3px; } .post.tr { top: -3px; right: -3px; background: var(--foe); }
+.post.bl { bottom: -3px; left: -3px; background: var(--you); } .post.br { bottom: -3px; right: -3px; }
 
 /* ---- fighters ---- */
 .corner { position: absolute; left: 25px; right: 25px; display: flex; align-items: center; gap: 11px; }
-.corner.blue { top: 26px; }
-.corner.red { bottom: 25px; }
+.corner.foe { top: 26px; }
+.corner.you { bottom: 25px; }
 .face { position: relative; flex: none; width: calc(var(--u) * 19); height: calc(var(--u) * 19); min-width: 58px; min-height: 58px; border-radius: 16px; overflow: hidden; border: 2px solid var(--side); background: var(--seat-bg); transition: box-shadow .3s; }
 .face svg { display: block; width: 100%; height: 100%; }
 .blue { --side: var(--blue); } .red { --side: var(--red); }
@@ -111,6 +114,7 @@
 #fx { position: absolute; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; }
 #fx > * { position: absolute; left: 0; top: 0; }
 .chip { width: 15px; height: 15px; border-radius: 50%; background: var(--side); border: 2.5px dashed #fff; box-shadow: 0 2px 6px rgb(0 0 0 / .6); }
+.knock { width: calc(var(--u) * 13); height: calc(var(--u) * 13); border-radius: 50%; border: 2px solid var(--accent); }
 .damage { font-size: 27px; font-weight: 900; color: #FF6B66; text-shadow: 0 2px 8px #000, 0 0 2px #000; }
 .damage.big { font-size: 46px; }
 .damage.heal { color: #5BD98C; }
@@ -158,6 +162,7 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
 .duel { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: center; }
 .duel .face { width: 92px; height: 92px; margin: 0 auto 6px; }
 .duel b { display: block; font-size: 15px; } .duel .big { font-size: 26px; font-weight: 800; line-height: 1.1; }
+.corner-name { margin: 0 0 7px; font-size: 13px; font-weight: 700; color: color-mix(in srgb, var(--side) 72%, var(--text-1)); }
 .verdict { text-align: center; text-wrap: balance; font: 400 34px/1.1 var(--font-brand); }
 .corner { text-align: left; }
 .corner .face, .who, .who-top, .life { display: block; }
@@ -166,7 +171,7 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
 /* A phone on its side: the fighters keep the top and bottom, and the cards share one row between them. */
 @media (orientation: landscape) and (max-height: 480px) {
   #ring { max-width: 760px; }
-  .corner.blue { top: 23px; } .corner.red { bottom: 22px; }
+  .corner.foe { top: 23px; } .corner.you { bottom: 22px; }
   .face { min-width: 50px; min-height: 50px; width: 50px; height: 50px; }
   .hand { top: 50%; bottom: auto; left: 27px; right: auto; translate: 0 -50%; flex-direction: row; gap: 14px; }
   .hero-meta { order: 2; flex-direction: column; align-items: flex-start; gap: 2px; max-width: 120px; white-space: normal; line-height: 1.2; }

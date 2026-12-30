@@ -25,6 +25,7 @@ let ui;
 
 const fresh = () => ({ eq: null, dealing: false, flipFrom: 9, thinking: false });
 const c = () => app.career;
+const sideOf = seat => (seat === (t.red ?? 0) ? 'red' : 'blue'); // your corner depends on the rankings
 const hero = () => t.players[0];
 const him = () => t.players[1];
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -45,7 +46,7 @@ export function bindRing() {
   $('raise-minus').onclick = () => setRaise(raiseTo - 1);
   $('raise-plus').onclick = () => setRaise(raiseTo + 1);
   $('raise-close').onclick = closeRaise;
-  $('corner-blue').onclick = openFoe;
+  $('corner-foe').onclick = openFoe;
   document.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', () => { if (t) sfx.crowd(!document.hidden); });
 }
@@ -56,6 +57,8 @@ export function openRing(entrance = false) {
   foe = foeOf(c());
   ui = fresh();
   armed = null;
+  for (const [id, seat] of [['corner-you', 0], ['corner-foe', 1]]) for (const x of ['red', 'blue']) $(id).classList.toggle(x, sideOf(seat) === x);
+  $('arena').querySelector('.canvas').classList.toggle('swap', sideOf(0) === 'blue');
   $('start').hidden = $('gym').hidden = true;
   $('ring').hidden = false;
   $('say').hidden = true;
@@ -82,7 +85,7 @@ function leave(to = openGym) {
 
 /** Tale of the tape: who, how long, and what your camp was worth. */
 function openTape() {
-  const { fight } = c(), side = (f, p) => `<div><div class="face ${p.id ? 'blue' : 'red'}">${faceOf(f, c().week)}</div><b>${esc(f.nick ? `“${f.nick}”` : f.first)}</b><b>${esc(f.last)}</b><div class="big tabular">${p.stack}</div><span class="muted">health</span></div>`;
+  const { fight } = c(), side = (f, p) => `<div><p class="corner-name ${sideOf(p.id)}">${sideOf(p.id) === 'red' ? 'Red' : 'Blue'} corner</p><div class="face ${sideOf(p.id)}">${faceOf(f, c().week, { side: sideOf(p.id) })}</div><b>${esc(f.nick ? `“${f.nick}”` : f.first)}</b><b>${esc(f.last)}</b><div class="big tabular">${p.stack}</div><span class="muted">health</span></div>`;
   openSheet({
     title: fight.event, locked: true,
     render: () => `<div class="duel">${side(c().me, hero())}${side(foe, him())}</div>
@@ -128,7 +131,7 @@ async function loop() {
         if (!await wait(1300, id)) return;
       } else {
         draw();
-        if (!await wait(p.isHero ? 320 : 600, id)) return;
+        if (!await wait(p.isHero && ev.type !== 'fold' ? 320 : 600, id)) return;
       }
     } else if (t.phase === 'deal') {
       ui.flipFrom = dealStreet(t);
@@ -163,9 +166,10 @@ async function loop() {
   }
 }
 
+/** Sound and movement for an action just taken, before the ring is redrawn. */
 function show(ev) {
-  if (ev.type === 'fold') sfx.fold();
-  else if (ev.type === 'check') sfx.check();
+  if (ev.type === 'fold') { sfx.fold(); muckCards(ev.seat); }
+  else if (ev.type === 'check') { sfx.check(); knock(ev.seat); }
   else {
     if (!ev.runout) sfx.chip();
     flyChips(ev.seat, ev.type === 'raise' ? 3 : 2);
@@ -270,7 +274,7 @@ function startClock(id) {
       return choose({ type: toCall ? 'fold' : 'check' });
     }
     if (ui.clock <= 5) sfx.tick();
-    const el = $('corner-red').querySelector('.clock'); // only this, so nothing around it moves
+    const el = $('corner-you').querySelector('.clock'); // only this, so nothing around it moves
     if (!el) return;
     el.textContent = ui.clock;
     el.classList.toggle('late', ui.clock <= 5);
@@ -351,8 +355,8 @@ function drawChrome() {
 function draw() {
   if (!t) return;
   drawChrome();
-  drawFighter($('corner-red'), hero(), c().me);
-  drawFighter($('corner-blue'), him(), foe);
+  drawFighter($('corner-you'), hero(), c().me);
+  drawFighter($('corner-foe'), him(), foe);
   setHTML($('pot'), t.pot ? `At stake<b class="tabular">${t.pot}</b>` : '');
   const r = t.result, glow = x => (r?.winIds.length ? (r.winIds.includes(x.id) ? 'win' : 'dim') : '');
   setHTML($('board'), Array.from({ length: 5 }, (_, i) => {
@@ -379,7 +383,7 @@ function heroMeta() {
 function drawFighter(el, p, f) {
   const turn = t.phase === 'act' && t.turn === p.id, net = roundNet(t, p.id), low = p.stack + p.bet <= 30;
   el.classList.toggle('turn', turn);
-  setHTML(el.querySelector('.face'), faceOf(f, c().week, { health: p.stack + (t.phase === 'idle' || t.phase === 'corner' ? 0 : p.totalBet) }));
+  setHTML(el.querySelector('.face'), faceOf(f, c().week, { side: sideOf(p.id), health: p.stack + (t.phase === 'idle' || t.phase === 'corner' ? 0 : p.totalBet) }));
   el.querySelector('.who-name').textContent = p.id ? f.last : 'You';
   const hp = el.querySelector('.health');
   hp.textContent = p.stack;
@@ -426,17 +430,50 @@ function onKey(e) {
 /* ----------------------------------------------------------------- effects */
 
 const point = el => { const a = $('fx').getBoundingClientRect(), r = el.getBoundingClientRect(); return { x: r.left - a.left + r.width / 2, y: r.top - a.top + r.height / 2 }; };
-const cornerOf = seat => $(seat === 0 ? 'corner-red' : 'corner-blue');
+const cornerOf = seat => $(seat === 0 ? 'corner-you' : 'corner-foe');
 
 function flyChips(seat, n) {
   if (still()) return;
   const a = point(cornerOf(seat).querySelector('.face')), b = point($('pot'));
   for (let i = 0; i < n; i++) {
     const el = document.createElement('div');
-    el.className = `chip ${seat ? 'blue' : 'red'}`;
+    el.className = `chip ${sideOf(seat)}`;
     $('fx').append(el);
     const at = p => `translate(${p.x - 8}px, ${p.y - 8}px)`;
     el.animate([{ transform: at(a) }, { transform: at(b), opacity: 0.5 }], { duration: 430, delay: i * 55, easing: 'cubic-bezier(.25,.85,.35,1)', fill: 'both' }).finished.catch(() => {}).finally(() => el.remove());
+  }
+}
+
+/** Folding: the cards slide face down into the middle. */
+function muckCards(seat) {
+  if (still()) return;
+  const box = $('fx').getBoundingClientRect(), to = { x: box.width / 2, y: box.height * 0.38 };
+  [...$(seat === 0 ? 'hero-cards' : 'foe-cards').children].forEach((card, i) => {
+    const from = point(card), size = seat === 0 ? 0.45 : 0.95, turn = (i ? 1 : -1) * 20 + (from.x < to.x ? 120 : -120);
+    const w = card.offsetWidth;
+    $('fx').insertAdjacentHTML('beforeend', cardBack());
+    const el = $('fx').lastElementChild;
+    el.style.setProperty('--w', `${w}px`);
+    const at = (p, s, r) => `translate(${p.x - el.offsetWidth / 2}px, ${p.y - el.offsetHeight / 2}px) rotate(${r}deg) scale(${s})`;
+    const end = { x: to.x + (i ? 7 : -7), y: to.y + (i ? 3 : -3) };
+    el.animate([{ transform: at(from, 1, 0), opacity: 1 }, { transform: at(end, size, turn), opacity: 0.9, offset: 0.72 }, { transform: at(end, size * 0.94, turn), opacity: 0 }],
+      { duration: 560 * Math.min(1.8, app.pace()), delay: i * 45, easing: 'cubic-bezier(.2,.75,.3,1)', fill: 'both' }).finished.catch(() => {}).finally(() => el.remove());
+  });
+}
+
+/** Checking: two taps on the canvas. */
+function knock(seat) {
+  if (still()) return;
+  const face = cornerOf(seat).querySelector('.face'), box = $('fx').getBoundingClientRect(), from = point(face);
+  const dx = box.width / 2 - from.x, dy = box.height * 0.45 - from.y, reach = (face.offsetWidth * 0.95) / Math.hypot(dx, dy);
+  face.animate([0, 3, 0, 3, 0].map(y => ({ translate: `0 ${y}px` })), { duration: 280, easing: 'ease-in-out' });
+  for (const delay of [40, 180]) {
+    const el = document.createElement('div');
+    el.className = 'knock';
+    $('fx').append(el);
+    const at = s => `translate(${from.x + dx * reach - el.offsetWidth / 2}px, ${from.y + dy * reach - el.offsetHeight / 2}px) scale(${s})`;
+    el.animate([{ transform: at(0.25), opacity: 0.75 }, { transform: at(1), opacity: 0 }], { duration: 480, delay, easing: 'ease-out', fill: 'both' })
+      .finished.catch(() => {}).finally(() => el.remove());
   }
 }
 
@@ -509,7 +546,7 @@ function advice() {
 function openCorner() {
   const i = t.cards.length - 1, [x, y] = t.cards[i];
   draw();
-  const col = (f, p) => `<div><div class="face ${p.id ? 'blue' : 'red'}">${faceOf(f, c().week, { health: p.stack })}</div><b>${p.id ? esc(foe.last) : 'You'}</b><div class="big tabular">${p.stack}</div><b class="up tabular">+${t.rest[p.id]}</b></div>`;
+  const col = (f, p) => `<div><div class="face ${sideOf(p.id)}">${faceOf(f, c().week, { health: p.stack, side: sideOf(p.id) })}</div><b>${p.id ? esc(foe.last) : 'You'}</b><div class="big tabular">${p.stack}</div><b class="up tabular">+${t.rest[p.id]}</b></div>`;
   openSheet({
     title: `Round ${i + 1}: ${x > y ? 'yours' : x < y ? 'his' : 'even'}, ${x}–${y}`, locked: true,
     render: () => `<div class="duel">${col(c().me, hero())}${col(foe, him())}</div>
@@ -539,7 +576,7 @@ async function finish(id) {
   const medal = { gold: '🥇 Gold', silver: '🥈 Silver', bronze: '🥉 Bronze' }[out.medal];
   openSheet({
     title: out.result === 'W' ? 'You won' : out.result === 'L' ? 'You lost' : 'A draw', locked: true,
-    render: () => `<div class="duel"><div><div class="face red">${faceOf(c().me, week, { health: last })}</div><b>You</b><span class="muted tabular">${last} left</span></div><div><div class="face blue">${faceOf(f, week, { health: theirs })}</div><b>${esc(f.last)}</b><span class="muted tabular">${theirs} left</span></div></div>
+    render: () => `<div class="duel"><div><div class="face ${sideOf(0)}">${faceOf(c().me, week, { health: last, side: sideOf(0) })}</div><b>You</b><span class="muted tabular">${last} left</span></div><div><div class="face ${sideOf(1)}">${faceOf(f, week, { health: theirs, side: sideOf(1) })}</div><b>${esc(f.last)}</b><span class="muted tabular">${theirs} left</span></div></div>
       <div class="verdict">${how}</div>
       ${out.won.map(b => `<div class="new-belt ${b}">${belt(b, 'big')}<b>New ${TITLES[b].toLowerCase()} champion</b></div>`).join('')}
       ${out.lost.map(b => `<div class="message">${belt(b)}You lost the ${TITLES[b].toLowerCase()} title.</div>`).join('')}

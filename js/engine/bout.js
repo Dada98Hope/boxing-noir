@@ -10,7 +10,7 @@
 //   'corner'   -> the bell went; call corner(t) for the minute's rest
 //
 // A round is won by whoever took health off the other. Lose all of it and it's a
-// knockout; otherwise the scorecard decides. Seat 0 is the player.
+// knockout; otherwise the scorecard decides. Seat 0 is the player, in either corner.
 
 import { bestHand, score, shuffledDeck } from './cards.js';
 
@@ -80,7 +80,7 @@ const fighter = (id, f) => ({
 
 /**
  * @param {object} o
- * @param {{name, health?, corner?, isHero?, trait?, met?}[]} o.fighters red corner, blue corner.
+ * @param {{name, health?, corner?, isHero?, trait?, met?}[]} o.fighters the player, the opponent.
  *   `corner` is extra health per rest; `met` is how many hands' worth they have studied the player.
  * @param {object} [o.history] the player's long-run tendencies, which prepared opponents know
  */

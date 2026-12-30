@@ -289,6 +289,21 @@ function dropBelt(c, title) {
 
 /* -------------------------------------------------------------- fight night */
 
+/**
+ * Who gets the red corner: 0 you, 1 him. It goes to the champion when his belt is on the line,
+ * otherwise to the higher-ranked man. Amateurs have no ranking, so theirs is drawn.
+ */
+export function redCorner(c, random = Math.random) {
+  if (!c.pro) return random() < 0.5 ? 0 : 1;
+  for (const title of c.fight.titles) {
+    const champ = c.world.champs[title];
+    if (champ === ME) return 0;
+    if (champ === c.fight.foe) return 1;
+  }
+  const rated = ranking(c.world, c.me);
+  return rated.indexOf(c.me) < rated.findIndex(f => f.id === c.fight.foe) ? 0 : 1;
+}
+
 /** Ring walk: turn both camps into a bout. */
 export function openBout(c, random = Math.random) {
   const f = foeOf(c), mine = condition(c), his = foeCondition(f, c.fight.short || (c.fight.weeks <= 1 && !c.fight.cup));
@@ -302,6 +317,7 @@ export function openBout(c, random = Math.random) {
     ],
     rounds: c.fight.rounds, power: divisionOf(c.division).power, amateur: !c.pro, history: { ...c.tend }, random
   });
+  c.bout.red = redCorner(c, random);
   return c.bout;
 }
 

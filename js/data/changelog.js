@@ -2,6 +2,14 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '1.4.3', date: '2026-12-30', title: 'Earn the red corner',
+    changes: ['The champion boxes out of the red corner and the challenger out of the blue one. With no champion in the ring, red goes to the higher-ranked fighter. Amateurs draw for it.']
+  },
+  {
+    version: '1.4.2', date: '2026-12-30', title: 'Cards in the air',
+    changes: ['Folded cards slide face down into the middle of the ring, and a check is two taps on the canvas, as in Poker Noir.']
+  },
+  {
     version: '1.4.1', date: '2026-12-30', title: 'On the ropes',
     changes: ['Folding before the flop hand after hand now hurts: from the second fold in a row it costs 4, then 8, then 12 extra health, until you play a hand. It goes for both fighters.', 'Very careful opponents can no longer fold their way through a fight. They lose more health and are knocked out more often, and they fight back when cornered.']
   },
