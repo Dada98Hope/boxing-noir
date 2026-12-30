@@ -7,7 +7,7 @@ import { LINES } from '../data/lines.js';
 import { decide, thinkTime } from '../engine/bot.js';
 import { act, corner, dealStreet, legal, retire, roundNet, settle, startHand, totals } from '../engine/bout.js';
 import { RANK_PLURAL, RANK_STR, bestHand, equities, handRank } from '../engine/cards.js';
-import { $, ICON, brief, cardFace, chipCard, esc, faceOf, plural, setHTML, signed } from './dom.js';
+import { belt, $, ICON, brief, cardFace, chipCard, esc, faceOf, plural, setHTML, signed } from './dom.js';
 import { confirm, openGym, openRules, settingsHtml, settingsOn } from './gym.js';
 import { closeSheet, isSheetOpen, openSheet } from './sheet.js';
 import { sfx } from './sfx.js';
@@ -489,8 +489,8 @@ async function finish(id) {
     title: out.result === 'W' ? 'You won' : out.result === 'L' ? 'You lost' : 'A draw', locked: true,
     render: () => `<div class="duel"><div><div class="face red">${faceOf(c().me, week, { health: last })}</div><b>You</b><span class="muted tabular">${last} left</span></div><div><div class="face blue">${faceOf(f, week, { health: theirs })}</div><b>${esc(f.last)}</b><span class="muted tabular">${theirs} left</span></div></div>
       <div class="verdict">${how}</div>
-      ${out.won.map(b => `<div class="belts" style="justify-content:center"><span class="belt">New ${TITLES[b].toLowerCase()} champion</span></div>`).join('')}
-      ${out.lost.map(b => `<div class="message">You lost the ${TITLES[b].toLowerCase()} title.</div>`).join('')}
+      ${out.won.map(b => `<div class="new-belt ${b}">${belt(b, 'big')}<b>New ${TITLES[b].toLowerCase()} champion</b></div>`).join('')}
+      ${out.lost.map(b => `<div class="message">${belt(b)}You lost the ${TITLES[b].toLowerCase()} title.</div>`).join('')}
       ${medal ? `<div class="message">${medal} at the ${out.cup}</div>` : out.next ? `<div class="message">Through to the ${out.next.toLowerCase()}, next week.</div>` : out.cup ? `<div class="message">Out of the ${out.cup}.</div>` : ''}
       ${out.banned ? `<div class="message">Doctor’s orders: no fights or sparring for ${plural(out.banned, 'week')}.</div>` : ''}
       <div class="facts"><div><b>${c().me.w}–${c().me.l}${c().me.d ? `–${c().me.d}` : ''}</b><span>Record</span></div><div><b>${out.purse ? brief(out.purse) : '–'}</b><span>Purse</span></div><div><b>${c().pro ? `#${out.rank}` : signed(out.pts - out.ptsBefore)}</b><span>${c().pro ? (out.rankBefore !== out.rank ? `Ranking, was #${out.rankBefore}` : 'Ranking') : 'Rating'}</span></div></div>

@@ -34,8 +34,23 @@ export const app = {
   onSaveFail: () => {},
   save() {
     const c = app.career;
+    if (c) c.rev = (c.rev || 0) + 1; // so an old save is never mistaken for a newer one
     if (c && stamp(c) !== written) { write(PAST, { id: c.id, past: c.world.past }); written = stamp(c); }
     write(SAVE, c && { ...c, world: { ...c.world, past: undefined } });
+  },
+  /** Put another career in this one's place. If it doesn't fit, everything stays as it was. */
+  replace(next) {
+    const before = [SAVE, PAST].map(k => [k, localStorage.getItem(k)]);
+    try {
+      localStorage.setItem(PAST, JSON.stringify({ id: next.id, past: next.world.past }));
+      localStorage.setItem(SAVE, JSON.stringify({ ...next, world: { ...next.world, past: undefined } }));
+    } catch {
+      for (const [k, v] of before) if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+      return false;
+    }
+    app.career = next;
+    written = stamp(next);
+    return true;
   },
   set(patch) { Object.assign(app.cfg, patch); write(PREFS, app.cfg); app.applyPrefs(); },
   erase() { app.career = null; written = ''; localStorage.removeItem(SAVE); localStorage.removeItem(PAST); },

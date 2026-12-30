@@ -6,7 +6,7 @@ import { FORMULA, boutsOf, countryTable, everyone, firstYear, goatRows, goats, l
 import { ME, TITLES, YEAR, ageOf, fullName, recordText } from '../career/world.js';
 import { NATIONS } from '../data/nations.js';
 import { hash, styleOf, temperOf } from '../engine/people.js';
-import { esc, faceBox, flag, plural, toast } from './dom.js';
+import { belt as beltPic, beltRow, esc, faceBox, flag, plural, toast } from './dom.js';
 import { openSheet, refreshSheet } from './sheet.js';
 
 const c = () => app.career;
@@ -19,7 +19,7 @@ const row = (id, lead, f, small, right, cls = '') => `<button class="table-row $
 const nobody = id => ({ first: '', last: 'Unknown', country: c().me.country, id });
 const who = id => ledger(c()).get(id)?.f || personOf(c(), id) || nobody(id);
 
-const beltLine = s => ['world', 'cont', 'nat'].filter(t => s[t].won).map(t => `${s[t].won}× ${TITLES[t].toLowerCase()}`).join(' · ');
+const beltLine = s => ['world', 'cont', 'nat'].filter(t => s[t].won).map(t => `<span class="won">${beltPic(t)}${s[t].won}×</span>`).join('');
 
 export const filmHtml = (f, level) => {
   const got = scoutReport(f, level);
@@ -36,17 +36,17 @@ export function openFighter(id, back = null) {
   const met = me ? [] : c().history.filter(h => h.foe === id), bouts = f.pro ? boutsOf(c(), id) : [], reigns = c().world.past.reigns.filter(r => r.id === id);
   let all = false;
   const facts = list => `<div class="facts">${list.map(([v, n]) => `<div><b class="tabular">${v}</b><span>${n}</span></div>`).join('')}</div>`;
-  const boutRow = x => `<button class="table-row" data-do="who" data-v="${x.foe}"><b class="${x.result}">${x.result}</b><span>${esc(name(who(x.foe)))}<small>${x.title ? `<em>${TITLES[x.title]} title${x.defence ? ' defence' : ''}</em> · ` : ''}${dateText(x.week)}</small></span><span class="muted">${{ KO: `KO ${x.round}`, Retired: `RTD ${x.round}`, Draw: `Draw ${x.rounds}`, Decision: `Pts ${x.rounds}` }[x.method]}</span></button>`;
+  const boutRow = x => `<button class="table-row" data-do="who" data-v="${x.foe}"><b class="${x.result}">${x.result}</b><span>${esc(name(who(x.foe)))}<small>${x.title ? `${beltPic(x.title)}<em class="${x.title}">${TITLES[x.title]} title${x.defence ? ' defence' : ''}</em> · ` : ''}${dateText(x.week)}</small></span><span class="muted">${{ KO: `KO ${x.round}`, Retired: `RTD ${x.round}`, Draw: `Draw ${x.rounds}`, Decision: `Pts ${x.rounds}` }[x.method]}</span></button>`;
   openSheet({
     title: name(f), back,
     render: () => `<div class="vs">${faceBox(f, at, 'm', { guard: !f.pro })}<div><b>${f.nick ? `“${esc(f.nick)}”` : esc(f.last)}</b><span>${flag(f.country)} ${esc(f.city || NATIONS[f.country].name)} · ${f.past ? `born ${yearOf(f.born)}` : `age ${me ? age(c()) : ageOf(f, c().week)}`}</span><span>${s ? `${recordOf(s)}${s.ko ? `, ${s.ko} KO` : ''}` : recordText(f)}${f.past ? ' · retired' : f.pro ? '' : ' · amateur'}</span></div></div>
-      ${belts.length ? `<div class="belts">${belts.map(b => `<span class="belt">${TITLES[b]} champion</span>`).join('')}</div>` : ''}
+      ${beltRow([...belts].reverse())}
       ${met.length ? `<div class="message">You’ve met ${met.length === 1 ? 'once' : `${met.length} times`}: ${met.map(h => ({ W: 'won', L: 'lost', D: 'drew' })[h.result]).join(', ')}</div>` : ''}
       ${s ? facts([[`#${s.place}`, 'All time'], [s.pts, 'GOAT points'], [s.best ? `#${s.best}` : '–', 'Best ranking'],
         [`${Math.round(s.w / s.n * 100)}%`, 'Fights won'], [s.w ? `${Math.round(s.ko / s.w * 100)}%` : '–', 'Wins by KO'], [s.stopped, 'Times stopped'],
         [s.streak, 'Best streak'], [`${s.titleW}–${s.titleL}`, 'Title fights'], [s.champs, 'World champs beaten'],
         [many(s.rounds), 'Rounds boxed'], [s.first === null ? '–' : span(s.first, s.last), 'Years'], [f.am || (me && c().amateur ? recordText(c().amateur) : '–'), 'As an amateur']]) : ''}
-      ${reigns.length ? `<div class="group"><h3>Titles</h3><div class="list">${reigns.map(r => `<div>${TITLES[r.t]} champion, ${r.to === null ? `${yearOf(r.from)} to today` : span(r.from, r.to)} <span class="muted">· ${plural(r.def, 'defence')}</span></div>`).join('')}</div></div>` : ''}
+      ${reigns.length ? `<div class="group"><h3>Titles</h3><div class="list">${reigns.map(r => `<div>${beltPic(r.t)}${TITLES[r.t]} champion, ${r.to === null ? `${yearOf(r.from)} to today` : span(r.from, r.to)} <span class="muted">· ${plural(r.def, 'defence')}</span></div>`).join('')}</div></div>` : ''}
       ${me ? '' : f.past ? (f.style ? `<div class="film stack"><div><b>${styleOf(f.style).name}</b><p>${esc(styleOf(f.style).desc)} ${temperOf(f.temper).name} by nature.</p></div></div>` : '') : filmHtml(f, c().scouted[id] || 0)}
       ${s ? `<div class="group"><h3>GOAT points<span>${s.pts}</span></h3>${sums(goatRows(s))}</div>` : ''}
       ${bouts.length ? `<div class="group"><h3>Fights<span>${bouts.length}</span></h3><div>${bouts.slice(0, all ? undefined : 15).map(boutRow).join('')}</div>${!all && bouts.length > 15 ? `<button class="btn" data-do="all">Show all ${bouts.length}</button>` : ''}${f.base ? '<p class="hint">Only fights since your first week are listed one by one.</p>' : ''}</div>` : ''}`,
@@ -91,7 +91,7 @@ const lasted = r => { const weeks = (r.to ?? c().week) - r.from; return weeks >=
 const TABS = {
   titles: () => {
     const reigns = lineage(c(), belt);
-    return `${seg('belt', belt, [['world', 'World'], ['cont', 'Continental'], ['nat', 'National']])}
+    return `${seg('belt', belt, ['world', 'cont', 'nat'].map(t => [t, `${beltPic(t)}<br>${TITLES[t]}`]))}
       <p class="hint">${belt === 'world' ? '' : belt === 'cont' ? `The title of ${NATIONS[c().me.country].region}. ` : `The title of ${NATIONS[c().me.country].name}. `}${plural(reigns.length, 'reign')}, ${new Set(reigns.map(r => r.id)).size} champions.</p>
       <div>${reigns.map((r, i) => row(r.id, reigns.length - i, who(r.id), `${r.to === null ? `${yearOf(r.from)} to today` : span(r.from, r.to)} · ${plural(r.def, 'defence')}`, lasted(r))).join('')}</div>`;
   },
@@ -149,8 +149,8 @@ export function openYear(year, back) {
     title: String(year), back, full: true,
     render: () => `<div class="facts"><div><b>${y.n}</b><span>Fights</span></div><div><b>${y.n ? Math.round(y.kos / y.n * 100) : 0}%</b><span>Ended early</span></div><div><b>${y.titles.length}</b><span>Title fights</span></div></div>
       ${y.best ? `<div class="group"><h3>Fighter of the year</h3><button class="vs" data-do="who" data-v="${y.best.id}">${faceBox(who(y.best.id), (year - yearOf(0)) * YEAR, 'm', { guard: false })}<div><b>${esc(name(who(y.best.id)))}</b><span>${flag(who(y.best.id).country)} ${plural(y.best.w, 'win')}, ${y.best.l === 1 ? '1 loss' : `${y.best.l} losses`} this year</span></div></button></div>` : ''}
-      <div class="group"><h3>${year === yearOf(c().week) ? 'Champions now' : 'Champions at the end of the year'}</h3><div>${['world', 'cont', 'nat'].map(t => (y.champs[t] ? row(y.champs[t], { world: 'W', cont: 'C', nat: 'N' }[t], who(y.champs[t]), `${TITLES[t]} champion`, '') : '')).join('') || '<p class="hint">No champions yet.</p>'}</div></div>
-      ${y.titles.length ? `<div class="group"><h3>Title fights</h3><div class="list">${[...y.titles].sort((a, b) => rank[a.title] - rank[b.title]).map(x => `<div><b>${esc(name(who(x.a)))}</b> ${x.method === 'Draw' ? 'and' : 'beat'} <b>${esc(name(who(x.b)))}</b>, ${how(x)}<br><span class="muted">${TITLES[x.title]}${x.method === 'Draw' || x.held === 1 ? ', kept' : ', new champion'}${placeOf(x)}</span></div>`).join('')}</div></div>` : ''}
+      <div class="group"><h3>${year === yearOf(c().week) ? 'Champions now' : 'Champions at the end of the year'}</h3><div>${['world', 'cont', 'nat'].map(t => (y.champs[t] ? row(y.champs[t], beltPic(t), who(y.champs[t]), `${TITLES[t]} champion`, '') : '')).join('') || '<p class="hint">No champions yet.</p>'}</div></div>
+      ${y.titles.length ? `<div class="group"><h3>Title fights</h3><div class="list">${[...y.titles].sort((a, b) => rank[a.title] - rank[b.title]).map(x => `<div><b>${esc(name(who(x.a)))}</b> ${x.method === 'Draw' ? 'and' : 'beat'} <b>${esc(name(who(x.b)))}</b>, ${how(x)}<br><span class="muted">${beltPic(x.title)}${TITLES[x.title]}${x.method === 'Draw' || x.held === 1 ? ', kept' : ', new champion'}${placeOf(x)}</span></div>`).join('')}</div></div>` : ''}
       ${y.left.length ? `<div class="group"><h3>Champions who retired</h3><div>${y.left.map(id => { const s = statsOf(c(), id); return row(id, `#${s.place}`, s.f, beltLine(s), recordOf(s)); }).join('')}</div></div>` : ''}`,
     on: { who: v => openFighter(v, again) }
   });
