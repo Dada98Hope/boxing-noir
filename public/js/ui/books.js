@@ -10,6 +10,7 @@ import { NATIONS } from '../data/nations.js';
 import { CRAFT } from '../data/ringcraft.js';
 import { hash, temperOf } from '../engine/people.js';
 import { belt as beltPic, beltPics, beltRow, brief, esc, faceBox, flag, plural, toast } from './dom.js';
+import { hisCards } from './cards.js';
 import { openSheet, refreshSheet } from './sheet.js';
 
 const c = () => app.career;
@@ -34,8 +35,8 @@ const beltLine = s => {
 const stake = x => x.belts || (x.title ? [x.title] : []), stakeWord = x => andList(stake(x).map(t => TITLES[t]));
 
 export const filmHtml = (f, level) => {
-  const got = scoutReport(f, level);
-  return `<div class="film stack">${got.map(x => `<div><b>${x.title}</b>${x.text ? `<p>${esc(x.text)}</p>` : `<div class="facts">${x.stats.map(([k, v]) => `<div><b class="tabular">${v}</b><span>${k}</span></div>`).join('')}</div>`}</div>`).join('')}</div>
+  const cards = app.cfg.fight === 'cards', got = scoutReport(f, level).slice(0, cards ? 2 : 4);
+  return `<div class="film stack">${got.map(x => `<div><b>${x.title}</b>${x.text ? `<p>${esc(x.text)}</p>` : `<div class="facts">${x.stats.map(([k, v]) => `<div><b class="tabular">${v}</b><span>${k}</span></div>`).join('')}</div>`}</div>`).join('')}${cards && level ? hisCards(c(), f) : ''}</div>
     ${level < 4 ? `<p class="hint">${level ? 'Study more film to learn the rest.' : 'You know nothing about how he boxes. Study film once the fight is signed.'}</p>` : ''}`;
 };
 

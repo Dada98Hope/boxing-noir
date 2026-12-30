@@ -11,9 +11,9 @@ const file = p => new URL(`../${p}`, import.meta.url), text = p => readFileSync(
 test('settings from an older version carry over, and nonsense falls back', () => {
   assert.deepEqual(cleanPrefs(null), DEFAULTS);
   const old = cleanPrefs({ sound: false, speed: 2.5, deckStyle: '4color', fight: 'poker', icon: 'spade', chat: false });
-  assert.deepEqual([old.sound, old.speed, old.chat, old.theme, old.icon, 'fight' in old], [false, 2.5, false, 'noir', 'glove', false]);
-  assert.deepEqual(cleanPrefs({ theme: 'nope', icon: '"><b>', speed: 0, sound: 'yes' }), DEFAULTS);
-  const mine = { ...DEFAULTS, theme: 'sakura', icon: 'king', speed: 0.3, shotClock: true };
+  assert.deepEqual([old.sound, old.speed, old.chat, old.theme, old.icon, old.fight], [false, 2.5, false, 'noir', 'glove', 'box']);
+  assert.deepEqual(cleanPrefs({ theme: 'nope', fight: 'chess', icon: '"><b>', speed: 0, sound: 'yes' }), DEFAULTS);
+  const mine = { ...DEFAULTS, theme: 'sakura', icon: 'king', fight: 'cards', speed: 0.3, shotClock: true };
   assert.deepEqual(cleanPrefs(mine), mine);
 });
 

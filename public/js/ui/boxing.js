@@ -8,9 +8,9 @@ import { CLINCHES, COST, allowed } from '../engine/box.js';
 import { app } from '../app.js';
 import { esc } from './dom.js';
 
-const pic = d => `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+export const pic = d => `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const GLOVE = '<path d="M14 17h16a8 8 0 018 8v1a8 8 0 01-8 8H14z" fill="currentColor" fill-opacity=".25"/><path d="M7 18h7v15H7zM19 17c0-5 9-5 10 0"/>';
-const MOVE_PIC = {
+export const MOVE_PIC = {
   jab: pic(`${GLOVE}<path d="M43 19v13"/>`),
   power: pic(`<g transform="rotate(-24 24 26) translate(-3 2)">${GLOVE}</g><path d="M39 5l1 6M45 12l-6 3M32 4l3 6"/>`),
   body: pic('<path d="M27 5c7 1 13 4 14 10v28H26c3-8 2-16 1-22" /><path d="M4 26h7v11H4zM11 25h9a6 6 0 016 6 6 6 0 01-6 6h-9z" fill="currentColor" fill-opacity=".25"/><path d="M33 27l3 3-3 3"/>'),
@@ -33,7 +33,7 @@ export function line(list) {
   bag.last = bag.left.pop();
   return list[bag.last];
 }
-const fill = (s, words) => s.replace(/\{(\w+)\}/g, (_, k) => esc(words[k] ?? ''));
+export const fill = (s, words) => s.replace(/\{(\w+)\}/g, (_, k) => esc(words[k] ?? ''));
 const chance = p => Math.random() < p;
 const HURT = 28, TIRED = 38;
 
@@ -132,7 +132,8 @@ const sum = did => Object.values(did).reduce((s, x) => s + x, 0);
 const MOVE_WORDS = { jab: 'jab', power: 'big punches', body: 'body shots', block: 'guard', slip: 'slips', clinch: 'holding' };
 
 /** The minute on the stool: how the round went, how you stand, and what a good trainer would have noticed. */
-export function boxAdvice(t) {
+/** @param {[string, string][]} [seen] tips to use instead of what gives away a man who picks moves */
+export function boxAdvice(t, seen = null) {
   const [a, b] = totals(t), [me, him] = t.players, left = t.rounds - t.round + 1, net = t.nets.at(-1) || 0, lead = a - b;
   const { downs = [0, 0], punches = [[0, 0], [0, 0]] } = t.lastRound || {}, [landed, thrown] = punches[0];
   const how = line(downs[0] ? STOOL.youDown : downs[1] ? STOOL.himDown : net >= 20 ? STOOL.wonBig : net > 0 ? STOOL.won : net === 0 ? STOOL.even : net > -20 ? STOOL.lost : STOOL.lostBig);
@@ -140,16 +141,18 @@ export function boxAdvice(t) {
   const shape = him.stack <= 32 ? STOOL.himHurt : me.stack <= 32 ? STOOL.meHurt : me.gas < 48 ? STOOL.meTired : him.gas < 42 ? STOOL.himTired : null;
 
   // What he gives away, best first.
-  const tips = [], { habit } = CRAFT[him.trait.id], [m, n] = most(him.did) || [], total = sum(him.did), mine = most(me.did);
+  const tips = seen || [], { habit } = CRAFT[him.trait.id], [m, n] = most(him.did) || [], total = sum(him.did), mine = most(me.did);
+  if (!seen) {
   if (him.habit[0] >= 3 && him.habit[1] / him.habit[0] >= 0.45) tips.push(['habit', `${line(STOOL.habit)} ${habitText(habit)} ${ANSWER[habit[1]]}.`]);
   if (total >= 6 && n / total >= 0.36) tips.push([`most ${m}`, `It’s mostly ${{ jab: 'jabs', power: 'big swings', body: 'body shots', block: 'blocking', slip: 'slipping', clinch: 'holding' }[m]} from him. ${ANSWER[m]}.`]);
   if (planB(t, 1)) tips.push(['plan', `Watch it now. ${planText(CRAFT[him.trait.id])}`]);
   if (him.tells >= 4 && him.feints / him.tells >= 0.4) tips.push(['feints', line(STOOL.feints)]);
   else if (him.tells >= 4 && him.feints / him.tells <= 0.15) tips.push(['honest', line(STOOL.honest)]);
+  }
   const [key, tip] = tips.find(x => x[0] !== t.tipped) || []; // not the same advice two rounds running
   t.tipped = key;
 
-  const same = mine && sum(me.did) >= 6 && mine[1] / sum(me.did) >= 0.45;
+  const same = !seen && mine && sum(me.did) >= 6 && mine[1] / sum(me.did) >= 0.45;
   const you = same ? fill(line(STOOL.same), { move: MOVE_WORDS[mine[0]] }) : thrown >= 3 && landed / thrown < 0.4 ? line(STOOL.misses) : thrown >= 3 && landed / thrown > 0.85 && chance(0.6) ? line(STOOL.sharp) : (me.did.body || 0) >= 4 && him.gas < 60 && chance(0.5) ? line(STOOL.body) : null;
   const out = [how, stand && (left === 1 || chance(0.6)) && line(stand), shape && line(shape), tip, you].filter(Boolean);
   if (out.length < 3) out.push(line(STOOL.steady));

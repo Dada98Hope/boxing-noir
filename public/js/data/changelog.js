@@ -2,6 +2,16 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '2.1.0', date: '2026-12-30', title: 'Hold your cards',
+    changes: [
+      'A second way to fight: with cards. Switch between it and the secret moves in the gym or in Settings, as often as you like.',
+      'You take turns attacking and defending. Each time you draw three cards from your deck and play one, and so does he. Damage is his attack minus what your card stops.',
+      '210 different cards: 110 attacks and 100 defences, each with its own strength, stamina and often a trick of its own.',
+      'Build a deck of 12 attacks and 12 defences during camp, or let your coach do it. Every week of sparring teaches you one of three new cards.',
+      'Film now also shows you his cards, six at a time. In the ring you can check which ones he still has this round.'
+    ]
+  },
+  {
     version: '2.0.0', date: '2026-12-30', title: 'Gloves only',
     changes: [
       'Poke-Box-Er is now called Boxing Noir. It has a new address to go with it, ending in boxing-noir. Careers and save files work as before.',
