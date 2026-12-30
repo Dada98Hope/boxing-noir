@@ -143,22 +143,33 @@ function crownVacant(w, country, week) {
   }
 }
 
+const REACH = 40; // how far down the list, among those ready to box, a man looks for an opponent
+
 /** Chance that a beats b, from points. */
 export const expected = (a, b) => 1 / (1 + 10 ** ((b - a) / 400));
 
-/** A week in the division without you: a few fights, birthdays, retirements, new faces. */
-export function worldWeek(w, { week, country, busy = null, random = Math.random }) {
+/** Whether he has had his rest by a given week. */
+export const rested = (f, week) => !(f.free > week);
+/** After a bout nobody boxes for a while: longer after a title fight, longest after being stopped. */
+export function sendHome(f, { week, stopped = false, title = null, random = Math.random }) {
+  f.free = week + (f.pro ? 4 + Math.floor(random() * 4) + (title ? 4 : 0) + (stopped ? 4 : 0) : 2);
+}
+
+/** A week in the division without you: a few fights, birthdays, retirements, new faces. `busy` have a date with you, or an offer. */
+export function worldWeek(w, { week, country, busy = [], random = Math.random }) {
   const pros = ranking(w), holds = f => BELTS.findLastIndex(t => t && w.champs[t] === f.id);
-  for (let i = 0; i < 5; i++) {
-    const at = Math.floor(random() * (pros.length - 4)), a = pros[at], b = pros[Math.min(pros.length - 1, at + 1 + Math.floor(random() ** 1.5 * 60))]; // mostly someone further down: that's how records are built
-    if (a.id === busy || b.id === busy || holds(a) > 0 || holds(b) > 0) continue;
+  const ready = f => !busy.includes(f.id) && rested(f, week);
+  const champs = Object.values(w.champs), pool = pros.filter(f => ready(f) && !champs.includes(f.id));
+  for (let i = 0; i < 5 && pool.length > 1; i++) {
+    const at = Math.floor(random() * (pool.length - 1)), below = Math.min(REACH, pool.length - 1 - at);
+    const [b] = pool.splice(at + 1 + Math.floor(random() ** 1.5 * below), 1), [a] = pool.splice(at, 1); // mostly someone further down: that's how records are built
     simFight(w, a, b, { week, random });
   }
   // Champions defend about three times a year. A smaller champion can move up, and leaves his old belt behind.
   for (const title of ['world', 'cont', 'nat']) {
     const champ = byId(w, w.champs[title]);
-    if (!champ || champ.id === busy || random() > 1 / 17) continue;
-    const foe = pick(pros.filter(f => f.id !== busy && holds(f) < BELTS.indexOf(title) && eligible(f, title, country)).slice(0, 6), random);
+    if (!champ || !ready(champ) || random() > 1 / 8) continue;
+    const foe = pick(pros.filter(f => ready(f) && holds(f) < BELTS.indexOf(title) && eligible(f, title, country)).slice(0, 6), random);
     if (!foe) continue;
     const res = simFight(w, champ, foe, { week, random, title });
     if (res.winner === foe) {
@@ -173,8 +184,8 @@ export function worldWeek(w, { week, country, busy = null, random = Math.random 
   }
   const amateurs = w.list.filter(f => !f.pro);
   for (let i = 0; i < 3; i++) {
-    const a = pick(amateurs, random), b = pick(amateurs, random);
-    if (a !== b && a.id !== busy && b.id !== busy) simFight(w, a, b, { week, random });
+    const pool = amateurs.filter(ready), a = pick(pool, random), b = pick(pool, random);
+    if (a !== b) simFight(w, a, b, { week, random });
   }
   if (week % 4 === 0) turnover(w, { week, country, busy, random });
 }
@@ -189,6 +200,7 @@ function simFight(w, a, b, { week, random, title = null }) {
   const rounds = title === 'world' && week < (1988 - 2027) * YEAR ? 15 : title === 'nat' ? 10 : title ? 12 : roundsFor(Math.max(a.pts, b.pts));
   if (drawn) {
     a.d++; b.d++;
+    for (const f of [a, b]) sendHome(f, { week, title, random });
     logFight(w, { week, a: a.id, b: b.id, method: 'Draw', round: rounds, rounds, title, held: title ? 1 : 0 });
     return { winner: null };
   }
@@ -196,6 +208,8 @@ function simFight(w, a, b, { week, random, title = null }) {
   const ko = random() < (a.pro ? w.ko || 0.5 : 0.2);
   winner.w++; loser.l++;
   if (ko) winner.ko++;
+  sendHome(winner, { week, title, random });
+  sendHome(loser, { week, title, stopped: ko, random });
   const swing = Math.round(24 * (1 - (winner === a ? ea : 1 - ea)));
   winner.pts += swing;
   loser.pts = Math.max(900, loser.pts - swing);
@@ -207,7 +221,7 @@ function turnover(w, { week, country, busy, random }) {
   ranking(w).slice(0, 60).forEach((f, i) => { if (f.w > 2 && !(f.best <= i + 1)) f.best = i + 1; });
   const count = pro => w.list.filter(f => f.pro === pro).length;
   for (const f of w.list.slice()) {
-    if (f.id === busy) continue;
+    if (busy.includes(f.id)) continue;
     const age = ageOf(f, week);
     if (f.pro) {
       f.pts += Math.round((worth(f, age) - f.pts) * 0.07); // results come first, but talent tells in the end
