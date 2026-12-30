@@ -4,6 +4,7 @@ import { CRAFT, MOVES } from '../data/ringcraft.js';
 import { hash } from './people.js';
 
 export const DECK = 12;            // cards in each of your two decks
+export const HOLD = 16;            // cards of each side you can hold: the deck and a few to spare
 export const HAND = 3;
 const POOL = { atk: ATTACKS, def: DEFENCES };
 
@@ -32,7 +33,8 @@ export const BASICS = [...ATTACKS, ...DEFENCES].filter(x => x.tier === 1).map(x 
 
 /** Cards you could pick up next, for someone of this level: at least one of each side. */
 export function lessons(known, level, random = Math.random) {
-  const odds = tierOdds(level), have = new Set(known), left = side => POOL[side].filter(x => !have.has(x.id));
+  const odds = tierOdds(level).map((x, tier) => (tier === 1 ? x * 0.35 : x)), have = new Set(known), // rarely something plain
+    left = side => POOL[side].filter(x => !have.has(x.id));
   const draw = (list, n) => list.map(x => [Math.log(random() + 1e-9) / odds[x.tier], x.id]).sort((a, b) => b[0] - a[0]).slice(0, n).map(x => x[1]);
   const a = draw(left('atk'), 2), d = draw(left('def'), 2);
   return (random() < 0.5 ? [...a, ...d.slice(0, a.length > 1 ? 1 : 2)] : [...a.slice(0, d.length > 1 ? 1 : 2), ...d]).slice(0, 3);
@@ -42,17 +44,17 @@ export function lessons(known, level, random = Math.random) {
  * The deck a sensible coach would pick from the cards you know: every angle, light and heavy.
  * Whatever is known about the other man's cards (`his`) shifts the balance.
  */
-export function coachPick(known, his = []) {
+export function coachPick(known, his = [], size = DECK) {
   const cards = [...known].map(id => cardOf(id, null)).filter(Boolean), seen = his.map(id => cardOf(id, null)), out = {};
   for (const side of ['atk', 'def']) {
     const mine = cards.filter(x => x.side === side), other = seen.filter(x => x.side !== side), share = {};
     for (const a of ANGLES) {
       // Throw where he covers least, cover where he throws most.
       const n = other.length, theirs = side === 'atk' ? other.reduce((s, x) => s + 6 - x.cover[a], 0) / (n || 1) / 6 : other.filter(x => x.angle === a).length / (n || 1) - 0.25;
-      share[a] = 1 + theirs * Math.min(1, n / 8);
+      share[a] = Math.max(0.8, Math.min(1.4, 1 + theirs * Math.min(1, n / 8))); // never all in, never nothing
     }
     const slots = side === 'atk' ? [4, 8, 11] : [-4, 0, 3], got = [], count = { s: 0, h: 0, u: 0, b: 0 };
-    while (got.length < DECK && got.length < mine.length) {
+    while (got.length < size && got.length < mine.length) {
       const a = ANGLES.reduce((x, y) => ((count[y] + 1) / share[y] < (count[x] + 1) / share[x] ? y : x)), want = slots[(count[a] + got.length) % slots.length];
       const left = mine.filter(x => !got.includes(x)), pool = left.some(x => x.angle === a) ? left.filter(x => x.angle === a) : left;
       got.push(pool.reduce((x, y) => (rate(y, want) > rate(x, want) ? y : x)));

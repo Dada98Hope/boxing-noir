@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ANGLES, ATTACKS, DEFENCES, EFFECTS, HIS_EFFECTS, cardOf } from '../public/js/data/fightcards.js';
+import { ANGLES, ATTACKS, DEFENCES, EFFECTS, TAGS, cardOf } from '../public/js/data/fightcards.js';
 import { TALK } from '../public/js/data/cardtalk.js';
 import { attacker, breathFor, cardCorner, createCards, playTurn, playable, startTurn } from '../public/js/engine/cardfight.js';
 import { chooseCard } from '../public/js/engine/cardbot.js';
-import { BASICS, DECK, coachPick, complete, deckFor } from '../public/js/engine/deck.js';
+import { BASICS, DECK, HOLD, coachPick, complete, deckFor } from '../public/js/engine/deck.js';
 import { STOPPED } from '../public/js/engine/bout.js';
 import { closeBout, createCareer, isFightWeek, openBout, outdated, sign, spendWeek, upgrade } from '../public/js/career/career.js';
-import { foeDeck, knownCards, learnCard, myDeck, seenCards, toggleCard } from '../public/js/career/camp.js';
+import { earnPick, foeDeck, heldOf, isFull, knownCards, learnCard, learnChance, myDeck, passLesson, seenCards, sparForCards, swapCards } from '../public/js/career/camp.js';
 import { byId } from '../public/js/career/world.js';
 import { WAYS, carrying, playCards } from '../tools/balance-cards.js';
 import { someone } from '../tools/balance.js';
@@ -24,7 +24,7 @@ test('at least a hundred attacks and a hundred defences, no two alike', () => {
   for (const x of all) {
     assert.ok(Number.isInteger(x.cost) && [1, 2, 3].includes(x.tier) && ANGLES.includes(x.angle), x.name);
     assert.ok(x.side === 'atk' ? x.power >= 3 && x.power <= 24 && x.cost > 0 : ANGLES.every(a => x.cover[a] >= 0 && x.cover[a] <= 18), x.name);
-    for (const [k, n] of Object.entries(x.fx)) assert.ok(EFFECTS[k](n).includes(n) && HIS_EFFECTS[k](n).includes(n), x.name);
+    for (const [k, n] of Object.entries(x.fx)) assert.ok(EFFECTS[k](n).includes(n) && TAGS[k](n).includes(n), x.name);
   }
 });
 
@@ -38,6 +38,7 @@ test('every deck is full and legal, the same man always brings the same one', ()
   const mine = coachPick(BASICS), stars = l => Array.from({ length: 80 }, () => { const f = someone(); return deckFor(f.trait, l, f.name).atk.reduce((s, id) => s + cardOf(id).tier, 0); }).reduce((a, b) => a + b);
   assert.deepEqual([mine.atk.length, mine.def.length], [DECK, DECK]);
   assert.ok(ANGLES.every(a => mine.atk.some(id => cardOf(id).angle === a)));
+  for (let i = 0; i < 60; i++) { const f = someone(), pick = coachPick(BASICS, deckFor(f.trait, i / 60, f.name).order.slice(0, 6 + (i % 4) * 6)); assert.ok(ANGLES.every(a => pick.atk.filter(id => cardOf(id).angle === a).length >= 2), 'something from every side, whoever it is'); }
   assert.ok(stars(1) > stars(0) * 1.2, 'better men have better cards');
   const odd = complete({ atk: ['jab', 'jab', 'nonsense', 'high-guard', 'last-train'], def: [] }, BASICS);
   assert.ok(odd.atk.length === DECK && odd.def.length === DECK && !odd.atk.includes('last-train') && !odd.atk.includes('high-guard'));
@@ -101,6 +102,8 @@ test('camp: sparring teaches, film reveals, the deck is yours, and the fight cou
   sign(c, { ...c.offers[0], weeks: 4 });
   const f = byId(c.world, c.fight.foe), before = knownCards(c).length;
   spendWeek(c, 'spar');
+  Object.assign(c.cards, { picks: 0, offer: null });
+  earnPick(c);
   assert.equal(c.cards.offer.length, 3);
   assert.ok(!learnCard(c, 'jab') && learnCard(c, c.cards.offer[0]));
   assert.deepEqual([knownCards(c).length, c.cards.picks, c.cards.offer], [before + 1, 0, null]);
@@ -110,10 +113,9 @@ test('camp: sparring teaches, film reveals, the deck is yours, and the fight cou
   assert.equal(six.length, 6);
   spendWeek(c, 'film');
   assert.deepEqual(seenCards(c, f).slice(0, 6), six);
-  const [out] = myDeck(c, f).atk;
-  assert.ok(toggleCard(c, out, 'atk', DECK, f) && !c.cards.deck.atk.includes(out));
-  const put = knownCards(c).find(id => cardOf(id).side === 'atk' && id !== out && !c.cards.deck.atk.includes(id));
-  assert.ok(toggleCard(c, put, 'atk', DECK, f) && !toggleCard(c, out, 'atk', DECK, f), 'only twelve fit');
+  const [out] = myDeck(c, f).atk, put = heldOf(c, 'atk').find(id => !myDeck(c, f).atk.includes(id)), wrong = heldOf(c, 'def')[0];
+  assert.ok(!swapCards(c, out, wrong, f) && !swapCards(c, out, out, f));
+  assert.ok(swapCards(c, put, out, f) && c.cards.deck.atk.includes(put) && !c.cards.deck.atk.includes(out) && c.cards.deck.atk.length === DECK);
   while (!isFightWeek(c)) spendWeek(c, 'rest');
   const t = openBout(c, Math.random, 'cards');
   assert.ok(t.style === 'cards' && t.players[0].deck.atk.includes(put));
@@ -123,13 +125,52 @@ test('camp: sparring teaches, film reveals, the deck is yours, and the fight cou
   assert.equal(c.me.w + c.me.l, 1);
 });
 
+test('you hold sixteen of each at most: after that a new card replaces one, in the deck too', () => {
+  const c = career();
+  assert.ok(heldOf(c, 'atk').length < HOLD && heldOf(c, 'def').length < HOLD && heldOf(c, 'atk').length > DECK);
+  for (let i = 0; i < 60; i++) {
+    earnPick(c);
+    const id = c.cards.offer[i % c.cards.offer.length], { side } = cardOf(id);
+    if (!isFull(c, id)) assert.ok(learnCard(c, id));
+    else {
+      c.cards.deck ||= myDeck(c);
+      const out = c.cards.deck[side][i % DECK];
+      assert.ok(!learnCard(c, id) && !learnCard(c, id, heldOf(c, side === 'atk' ? 'def' : 'atk')[0]));
+      assert.ok(learnCard(c, id, out) && c.cards.deck[side].includes(id) && !knownCards(c).includes(out));
+    }
+    for (const s of ['atk', 'def']) assert.ok(heldOf(c, s).length <= HOLD && new Set(myDeck(c)[s]).size === DECK);
+  }
+  earnPick(c);
+  const had = [...knownCards(c)];
+  passLesson(c);
+  assert.deepEqual([knownCards(c), c.cards.picks, c.cards.offer], [had, 0, null]);
+});
+
+test('a career that knew far more keeps its own deck and the best of the rest', () => {
+  const c = career(), learned = [...ATTACKS, ...DEFENCES].filter(x => x.tier > 1).map(x => x.id).slice(0, 70);
+  const deck = { atk: ATTACKS.filter(x => learned.includes(x.id)).slice(0, DECK).map(x => x.id), def: DEFENCES.slice(0, DECK).map(x => x.id) };
+  c.cards = { learned, deck: structuredClone(deck), picks: 0, offer: null, told: true };
+  assert.ok(outdated(c));
+  upgrade(c);
+  assert.ok(!outdated(c) && c.cards.told);
+  assert.deepEqual([heldOf(c, 'atk').length, heldOf(c, 'def').length], [HOLD, HOLD]);
+  assert.deepEqual(myDeck(c), deck);
+});
+
+test('sparring teaches a card about one week in four, more often with a good coach', () => {
+  const c = career(), rate = () => { let n = 0; for (let i = 0; i < 4000; i++) { Object.assign(c.cards, { picks: 0, offer: null }); sparForCards(c); n += c.cards.picks; } return n / 4000; };
+  assert.ok(Math.abs(rate() - 0.25) < 0.04);
+  c.staff.coach = 3;
+  assert.ok(Math.abs(learnChance(c) - 0.4) < 1e-9 && Math.abs(rate() - 0.4) < 0.04);
+});
+
 test('a career from before the cards gets its share, and a card fight under way survives', () => {
   const c = career();
   c.week = 200;
   delete c.cards;
   assert.ok(outdated(c));
   upgrade(c);
-  assert.ok(!outdated(c) && c.cards.learned.length === 25 && new Set(knownCards(c)).size === knownCards(c).length);
+  assert.ok(!outdated(c) && heldOf(c, 'atk').length === HOLD && heldOf(c, 'def').length === HOLD && new Set(knownCards(c)).size === HOLD * 2);
   sign(c, { ...c.offers[0], weeks: 1 });
   while (!isFightWeek(c)) spendWeek(c, 'rest');
   openBout(c, Math.random, 'cards');
