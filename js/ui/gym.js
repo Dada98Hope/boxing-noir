@@ -1,12 +1,12 @@
 // Between fights: your week, the phone, the rankings and the people around you.
 import { app } from '../app.js';
 import {
-  CUPS, JOB_PAY, LIVING, STAFF, age, beltsOf, canDo, canTurnPro, condition, cupsAhead, dateText, enterCup, foeCondition, foeOf, hire, isFightWeek, openBout,
+  CUPS, JOB_PAY, LIVING, STAFF, age, beltsOf, canDo, canTurnPro, condition, cupsAhead, dateText, enterCup, foeCondition, foeOf, hire, isFightWeek, layoffOf, openBout,
   SHOT_STREAK, movedOf, rankOf, retire, scoutReport, sign, spendWeek, turnPro, wages, yearOf
 } from '../career/career.js';
 import { statsOf } from '../career/legacy.js';
 import { ROPES, limitFor, restFor } from '../engine/bout.js';
-import { ME, TITLES, ageOf, byId, championWord, expected, fullName, fullRecord, isUndisputed, isWorld, orgsIn, ranking, recordText, titleWords } from '../career/world.js';
+import { LAYOFF, ME, TITLES, ageOf, byId, championWord, expected, fullName, fullRecord, isUndisputed, isWorld, orgsIn, ranking, recordText, titleWords } from '../career/world.js';
 import { POWER_NOTE, divisionOf } from '../data/divisions.js';
 import { NATIONS } from '../data/nations.js';
 import { filmHtml, openFighter, openGoats, openHistory, openGreats } from './books.js';
@@ -52,11 +52,11 @@ function draw() {
 
 function mainBox() {
   if (c().fight) return fightBox();
-  const banned = c().banned - c().week;
+  const off = layoffOf(c());
   const cups = cupsAhead(c());
   return `${canTurnPro(c()) ? `<section class="card-box gold"><h3><b>You’re 18: you can turn professional</b></h3><p class="hint">Longer fights, real money, no headguard, and no way back to the amateurs.</p><button class="btn primary" data-do="pro">Turn professional</button></section>` : ''}
-    ${cups.map(k => `<section class="card-box ${k.open ? 'gold' : ''}"><h3><b>${k.name}</b>in ${plural(k.weeks, 'week')}</h3><p class="hint">${k.open ? 'Three bouts, a week apart. Lose one and you’re out.' : `${k.need}.`}</p>${k.open && banned <= k.weeks ? `<button class="btn" data-do="cup" data-v="${k.id}">Enter</button>` : ''}</section>`).join('')}
-    <section class="card-box"><h3><b>Fight offers</b>${banned > 0 ? `<span class="down">Medical break: ${plural(banned, 'week')}</span>` : `new in ${plural(Math.max(1, c().offersUntil - c().week), 'week')}`}</h3>
+    ${cups.map(k => `<section class="card-box ${k.open ? 'gold' : ''}"><h3><b>${k.name}</b>in ${plural(k.weeks, 'week')}</h3><p class="hint">${k.open ? 'Three bouts, a week apart. Lose one and you’re out.' : `${k.need}.`}</p>${k.open && off <= k.weeks ? `<button class="btn" data-do="cup" data-v="${k.id}">Enter</button>` : ''}</section>`).join('')}
+    <section class="card-box"><h3><b>Fight offers</b>${off > 1 ? `<span ${c().week < c().banned ? 'class="down"' : ''}>Lay-off: ${plural(off, 'week')}</span>` : `new in ${plural(Math.max(1, c().offersUntil - c().week), 'week')}`}</h3>
     <div>${c().offers.map((o, i) => offerRow(o, i)).join('')}</div></section>`;
 }
 
@@ -93,7 +93,7 @@ function weekBox() {
   const seen = fight ? c().scouted[fight.foe] || 0 : 0;
   return `<section class="card-box"><h3><b>${dateText(c().week)}</b>one action a week</h3>
     <div class="meters">${meter('Stamina', stamina, 'var(--good)')}${meter('Sharpness', sharp, 'var(--blue)')}${meter('Fatigue', fatigue, fatigue > 40 ? 'var(--bad)' : 'var(--text-2)')}</div>
-    <div class="acts">${act('road', 'Roadwork', 'Stamina: more health each rest')}${act('spar', 'Sparring', 'Sharpness: more health at the bell')}
+    <div class="acts">${act('road', 'Roadwork', 'Stamina: more health each rest')}${act('spar', 'Sparring', c().week < c().banned ? `Doctor’s orders: not for ${plural(c().banned - c().week, 'week')}` : 'Sharpness: more health at the bell')}
       ${act('film', 'Study film', fight ? (seen >= 4 ? 'You know all there is' : `Learn how ${esc(foeOf(c()).last)} plays`) : 'Needs a signed fight')}${act('rest', 'Rest', 'Less fatigue')}
       ${act('work', 'Work a job', `Earn ${cash(JOB_PAY)}`, 'wide')}</div></section>`;
 }
@@ -143,14 +143,14 @@ const upper = s => s[0].toUpperCase() + s.slice(1);
 
 function openOffer(i) {
   const o = c().offers[i], f = byId(c().world, o.foe), camp = foeCondition(f, o.short);
-  const banned = c().banned > c().week + 0;
+  const early = o.weeks < layoffOf(c());
   openSheet({
     title: o.event,
     render: () => `<div class="vs">${faceBox(f, c().week, 'm')}<div><b>${esc(ringName(f))}</b><span>${flag(f.country)} ${NATIONS[f.country].name} · age ${ageOf(f, c().week)}</span><span>${fullRecord(f)}${f.pro ? ` · ranked #${ranking(c().world, c().me).indexOf(f) + 1}` : ''}</span></div></div>
       <div class="facts"><div><b>${o.rounds}</b><span>Rounds</span></div><div><b>${plural(o.weeks, 'week')}</b><span>To prepare</span></div><div><b>${o.purse ? brief(o.purse) : 'None'}</b><span>Purse</span></div></div>
       <div class="list"><div>${esc(o.venue)}</div><div>${{ Favourite: 'You’d be the favourite', Even: 'An even fight', Underdog: 'You’d be the underdog', 'Long shot': 'Almost nobody gives you a chance' }[oddsWord(f)]}. He’ll start with about ${camp.health} health.</div>${c().me.pro ? `<div class="muted">${POWER_NOTE[divisionOf(c().division).power]}</div>` : ''}${o.titles.length ? `<div>${beltPics(o.titles)}${upper(titleWords(o.titles))} on the line${o.titles.length > 1 ? ', winner takes all' : ''}</div>` : ''}</div>
       ${filmHtml(f, c().scouted[f.id] || 0)}
-      <button class="btn primary pinned" data-do="sign" ${banned ? 'disabled' : ''}>${banned ? `Medical break: ${plural(c().banned - c().week, 'week')}` : 'Sign the fight'}</button>`,
+      <button class="btn primary pinned" data-do="sign" ${early ? 'disabled' : ''}>${early ? `You can box again in ${plural(layoffOf(c()), 'week')}` : 'Sign the fight'}</button>`,
     on: { sign: () => { if (!sign(c(), o)) return; app.save(); closeSheet(); sfx.bell(); draw(); $('gym').querySelector('.scroll').scrollTop = 0; } }
   });
 }
@@ -200,6 +200,7 @@ const RULES = `<div class="list">
   <div><b>Between rounds</b> each corner gives back ${restFor(4).join(' to ')} health in a short fight and ${restFor(12).join(' to ')} over twelve rounds, plus stamina and cutman, and more if you’re badly hurt. Never above what you started with.</div>
   <div><b>After the last bell</b> the points decide. Level cards are a draw, except for amateurs.</div>
   <div><b>Heavier men hit harder:</b> bigger blinds, more knockouts.</div>
+  <div><b>Everyone rests after a fight.</b> Professionals are off for at least ${LAYOFF.bout} weeks, champions usually longer. Get stopped and it’s ${LAYOFF.stopped} or more, amateurs too, with no sparring for the first four. You can sign your next fight and train for it in the meantime.</div>
   <div><b>Title shots go to fighters on a run.</b> Win ${SHOT_STREAK.nat} in a row for a national shot, ${SHOT_STREAK.cont} for a continental or world one, and be ranked high enough.</div>
   <div><b>There are four world belts:</b> WBA, WBC, IBF and WBO. A champion puts up all he has every time, and can meet the other champions for theirs. Hold all four and you’re undisputed.</div></div>`;
 export const openRules = () => openSheet({ title: 'The rules', render: () => RULES });

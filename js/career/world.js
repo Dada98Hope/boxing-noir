@@ -202,9 +202,12 @@ export const expected = (a, b) => 1 / (1 + 10 ** ((b - a) / 400));
 
 /** Whether he has had his rest by a given week. */
 export const rested = (f, week) => !(f.free > week);
-/** After a bout nobody boxes for a while: longer after a title fight, longest after being stopped. */
-export function sendHome(f, { week, stopped = false, title = null, random = Math.random }) {
-  f.free = week + (f.pro ? 4 + Math.floor(random() * 4) + (title ? 4 : 0) + (stopped ? 4 : 0) : 2);
+/** Full weeks off after a bout: at least 11 once a man has been stopped, otherwise 4 for professionals. */
+export const LAYOFF = { bout: 4, stopped: 11 };
+/** After a bout nobody boxes for a while, you included. Champions usually take 4 to 8 weeks more. */
+export function sendHome(f, { week, stopped = false, champion = false, random = Math.random }) {
+  const extra = stopped ? Math.floor(random() * 4) : champion && random() < 0.8 ? 4 + Math.floor(random() * 5) : 0;
+  f.free = week + 1 + (stopped ? LAYOFF.stopped : f.pro ? LAYOFF.bout : 1) + extra;
 }
 
 /** A week in the division without you: a few fights, birthdays, retirements, new faces. `busy` have a date with you, or an offer. */
@@ -269,7 +272,7 @@ function simFight(w, a, b, { week, random, titles = [] }) {
   const rounds = isWorld(title) && week < (1988 - 2027) * YEAR ? 15 : title === 'nat' ? 10 : title ? 12 : roundsFor(Math.max(a.pts, b.pts));
   if (drawn) {
     a.d++; b.d++;
-    for (const f of [a, b]) sendHome(f, { week, title, random });
+    for (const f of [a, b]) sendHome(f, { week, champion: has(f), random });
     logFight(w, { week, a: a.id, b: b.id, method: 'Draw', round: rounds, rounds, titles, held: held(a) });
     return { winner: null };
   }
@@ -277,8 +280,8 @@ function simFight(w, a, b, { week, random, titles = [] }) {
   const ko = random() < (a.pro ? w.ko || 0.5 : 0.2);
   winner.w++; loser.l++;
   if (ko) winner.ko++;
-  sendHome(winner, { week, title, random });
-  sendHome(loser, { week, title, stopped: ko, random });
+  sendHome(winner, { week, champion: !!title, random });
+  sendHome(loser, { week, stopped: ko, random });
   const swing = Math.round((title ? 48 : 24) * (1 - (winner === a ? ea : 1 - ea)));
   winner.pts += swing;
   loser.pts = Math.max(900, loser.pts - swing);

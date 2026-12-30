@@ -2,6 +2,14 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '1.10.0', date: '2026-12-30', title: 'Time to heal',
+    changes: [
+      'A fighter who is stopped is off for at least 11 weeks. That goes for you and for everyone else, amateurs too.',
+      'After any other professional fight it’s at least 4 weeks, and champions usually take 4 to 8 more.',
+      'You can sign your next fight during a lay-off and use the time as your training camp.'
+    ]
+  },
+  {
     version: '1.9.0', date: '2026-12-30', title: 'Pick your icon',
     changes: [
       'Twenty new app icons, ten of them poker and boxing in one picture. Choose one in Settings before you add the game to your home screen.',
