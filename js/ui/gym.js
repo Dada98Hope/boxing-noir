@@ -7,7 +7,7 @@ import {
 import { ME, TITLES, ageOf, byId, expected, fullName, fullRecord, ranking, recordText } from '../career/world.js';
 import { POWER_NOTE, divisionOf } from '../data/divisions.js';
 import { NATIONS } from '../data/nations.js';
-import { filmHtml, openFighter, openGoats, openHistory } from './books.js';
+import { filmHtml, openFighter, openGoats, openHistory, openGreats } from './books.js';
 import { openSaves } from './saves.js';
 import { $, ICON, belt, beltRow, brief, cash, esc, faceBox, flag, plural, ringName, toast } from './dom.js';
 import { closeSheet, openSheet, refreshSheet } from './sheet.js';
@@ -96,7 +96,7 @@ function retiredBox() {
   return `<section class="card-box gold"><h3><b>${reigns.some(r => r.title === 'world') ? 'A world champion' : reigns.length ? 'A champion' : 'A good career'}</b></h3>
     <div class="facts"><div><b>${recordText(me)}</b><span>Record, ${me.ko} KO</span></div><div><b>${best ? `#${best}` : '–'}</b><span>Best ranking</span></div><div><b>${brief(earned)}</b><span>Earned</span></div>
     <div><b>${count('world')}</b><span>World titles</span></div><div><b>${reigns.reduce((s, r) => s + r.defences, 0)}</b><span>Defences</span></div><div><b>${medals.length}</b><span>Medals</span></div></div>
-    <button class="btn" data-do="goats">Your place among the greatest</button><button class="btn primary" data-do="again">Start a new career</button></section>`;
+    <button class="btn" data-do="goats">Your place among the greatest</button><button class="btn" data-do="greats">Your greatest fighters</button><button class="btn primary" data-do="again">Start a new career</button></section>`;
 }
 
 /* ----------------------------------------------------------------- actions */
@@ -111,7 +111,7 @@ const ACT = {
     on: { yes: () => { const bonus = turnPro(c()); app.save(); closeSheet(); sfx.bell(3); toast(`Professional. Signing bonus ${cash(bonus)}`); draw(); } }
   }),
   walk: () => { openBout(c()); app.save(); go.fight(true); },
-  goats: openGoats, history: openHistory, ranks: openRanks, record: openRecord, team: openTeam, settings: openMore,
+  goats: openGoats, greats: openGreats, history: openHistory, ranks: openRanks, record: openRecord, team: openTeam, settings: openMore,
   again: () => { app.erase(); go.start(); }
 };
 for (const id of ['road', 'spar', 'film', 'rest', 'work']) ACT[id] = () => {
@@ -206,13 +206,13 @@ export const settingsOn = {
 function openMore() {
   openSheet({
     title: 'More',
-    render: () => `<div>${settingsHtml()}</div><button class="btn" data-do="saves">Saved game: move to another device</button><button class="btn" data-do="rules">The rules</button>
+    render: () => `<div>${settingsHtml()}</div><button class="btn" data-do="greats">Your greatest fighters</button><button class="btn" data-do="saves">Saved game: move to another device</button><button class="btn" data-do="rules">The rules</button>
       ${c().pro && !c().retired && !c().fight ? '<button class="btn" data-do="retire">Retire from boxing</button>' : ''}
       <button class="btn danger" data-do="erase">Delete this career</button>`,
     on: {
-      ...settingsOn, rules: openRules, saves: openSaves,
+      ...settingsOn, rules: openRules, saves: openSaves, greats: openGreats,
       retire: () => confirm('Retire?', `You finish with ${fullRecord(c().me)}. There’s no comeback.`, 'Retire', () => { retire(c()); app.save(); draw(); }),
-      erase: () => confirm('Delete this career?', `${fullName(c().me)} and everything he has done will be gone.`, 'Delete', () => { app.erase(); go.start(); })
+      erase: () => confirm('Delete this career?', c().retired && app.greats.some(g => g.id === c().id) ? `The world he boxed in will be gone. ${fullName(c().me)} stays among your greatest fighters.` : `${fullName(c().me)} and everything he has done will be gone. Only retired fighters are kept among your greatest.`, 'Delete', () => { app.erase(); go.start(); })
     }
   });
 }
