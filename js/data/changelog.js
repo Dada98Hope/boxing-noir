@@ -2,6 +2,13 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '1.9.0', date: '2026-12-30', title: 'Pick your icon',
+    changes: [
+      'Twenty new app icons, ten of them poker and boxing in one picture. Choose one in Settings before you add the game to your home screen.',
+      'iPhones now show a real icon on the home screen.'
+    ]
+  },
+  {
     version: '1.8.0', date: '2026-12-30', title: 'Four world belts',
     changes: [
       'The world title is now four belts: WBA, WBC, IBF and WBO. Every one has its own look, champion and history.',

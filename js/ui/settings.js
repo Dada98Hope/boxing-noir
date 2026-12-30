@@ -1,6 +1,7 @@
 // Settings, and the sheet for choosing what the cards look like. From Poker Noir.
 import { app } from '../app.js';
 import { BACKS, FACES, TINTS } from '../data/decks.js';
+import { ICONS } from '../data/icons.js';
 import { THEMES } from '../data/themes.js';
 import { DECKS, SPEEDS } from '../prefs.js';
 import { cardBack, cardFace } from './cardView.js';
@@ -36,10 +37,30 @@ export function openSettings({ back, changed = () => {} } = {}) {
         <button class="choice" data-do="theme" data-v="${t.id}" aria-pressed="${c.theme === t.id}"><div class="swatches">${t.dots.map(d => `<i style="background:${d}"></i>`).join('')}</div><b>${t.name}</b></button>`).join('')}</div></div>`).join('')}
       <div class="group"><h3>Cards</h3><button class="card-row" data-do="cards"><span class="looks" aria-hidden="true">${cardFace(SAMPLE[0])}${cardFace(SAMPLE[1])}${cardBack()}</span>
         <span><b>${nameOf(FACES, c.cardFace)}</b><small>Card back: ${nameOf(BACKS, c.cardBack)}</small></span>${ICON.next}</button></div>
+      <div class="group"><h3>App icon</h3><button class="card-row" data-do="icons"><span class="looks" aria-hidden="true">${iconPic(c.icon)}</span>
+        <span><b>${nameOf(ICONS, c.icon)}</b><small>For your home screen</small></span>${ICON.next}</button></div>
       <div class="group"><h3>Fight speed</h3><div class="seg tight">${SPEEDS.map(s => `<button data-do="speed" data-v="${s}" aria-pressed="${c.speed === s}">${s}×</button>`).join('')}</div></div>
       <div>${TOGGLES.map(([k, name, sub]) => `<button class="toggle" role="switch" data-do="flip" data-v="${k}" aria-checked="${c[k]}"><span><b>${name}</b>${sub ? `<small>${sub}</small>` : ''}</span><i></i></button>`).join('')}</div>`;
     },
-    on: { theme: v => set({ theme: v }), speed: v => set({ speed: Number(v) }), flip: k => set({ [k]: !app.cfg[k] }), cards: () => openCards(self, set) }
+    on: { theme: v => set({ theme: v }), speed: v => set({ speed: Number(v) }), flip: k => set({ [k]: !app.cfg[k] }), cards: () => openCards(self, set), icons: () => openIcons(self, set) }
+  });
+}
+
+const iconPic = id => `<img class="app-icon" src="icons/${id}.svg" alt="">`;
+/** Whether this is the copy on the home screen, which can't change its own icon. */
+const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+
+function openIcons(back, set) {
+  const steps = installed()
+    ? ['You’re in the home screen app, and a phone never changes an icon it already has. Open the game in your browser, choose the icon there and add it again.']
+    : ['Choose one, then add the game to your home screen. On an iPhone: Share, then Add to Home Screen. On Android: the browser menu, then Add to Home screen.', 'An icon that is already there stays as it is. To change it, add the game again. On Android, remove the old one first.'];
+  openSheet({
+    title: 'App icon', back,
+    render: () => `${[['Poker meets boxing', true], ['Simple', undefined]].map(([title, mix]) => `<div class="group"><h3>${title}</h3><div class="picks" style="--cols:3">${ICONS.filter(x => x.mix === mix).map(x => `<button class="pick" data-do="icon" data-v="${x.id}" aria-pressed="${app.cfg.icon === x.id}">${iconPic(x.id)}${x.name}</button>`).join('')}</div></div>`).join('')}
+      ${steps.map(s => `<p class="hint">${s}</p>`).join('')}
+      <div class="message">On an iPhone the home screen app keeps a career of its own. Before you delete the old app, open More, then “Saved game: move to another device”, and take your career along.</div>
+      <button class="btn primary" data-back>Done</button>`,
+    on: { icon: v => set({ icon: v }) }
   });
 }
 

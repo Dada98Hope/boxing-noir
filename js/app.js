@@ -69,10 +69,16 @@ export const app = {
   /** Multiplier on every pause. */
   pace: () => 1.1 / app.cfg.speed,
   applyPrefs() {
-    const root = document.documentElement, { theme, deckStyle } = app.cfg;
+    const root = document.documentElement, { theme, deckStyle, icon } = app.cfg;
     Object.assign(root.dataset, { theme, tone: THEMES.find(t => t.id === theme).light ? 'light' : 'dark', deck: deckStyle });
     root.style.setProperty('--anim-scale', Math.min(1.5, app.pace())); // slow means longer pauses, not crawling cards
     document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--bg').trim();
+    // A phone looks at these when the game is added to the home screen, so they always name the icon you chose.
+    const links = { icon: `icons/${icon}.svg`, 'apple-touch-icon': `icons/${icon}-180.png`, manifest: icon === 'spade' ? 'manifest.webmanifest' : `icons/${icon}.webmanifest` };
+    for (const [rel, href] of Object.entries(links)) {
+      const link = document.querySelector(`link[rel="${rel}"]`);
+      if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+    }
   }
 };
 if (app.career?.retired) app.keep([biography(app.career)]); // retired before this list existed
