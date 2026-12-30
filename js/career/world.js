@@ -11,7 +11,27 @@ export const ME = 'me';
 export const PROS = 120, AMATEURS = 40;
 export const YEAR = 52;
 export const PAST_YEARS = [75, 110];
-export const TITLES = { nat: 'National', cont: 'Continental', world: 'World' };
+// From the least to the greatest. There was one world title until the sanctioning bodies split it.
+export const TITLES = { nat: 'National', cont: 'Continental', world: 'World', wbo: 'WBO', ibf: 'IBF', wbc: 'WBC', wba: 'WBA' };
+export const ORGS = ['wba', 'wbc', 'ibf', 'wbo'];
+const ORG_YEAR = { wba: 1963, wbc: 1963, ibf: 1983, wbo: 1988 };
+export const isWorld = t => t === 'world' || ORGS.includes(t);
+/** The world belts there are today. */
+export const orgsIn = w => ORGS.filter(t => t in w.champs);
+/** The world belts someone holds. */
+export const worldBelts = (w, id) => ['world', ...ORGS].filter(t => id && w.champs[t] === id);
+/** Whether these belts are all the world belts there are, and there is more than one. */
+export const isUndisputed = (belts, orgs) => orgs.length > 1 && orgs.every(t => belts.includes(t));
+
+export const andList = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
+/** "WBA and IBF titles", "national title" */
+export const titleWords = list => `${andList(list.map(t => (ORGS.includes(t) ? TITLES[t] : TITLES[t].toLowerCase())))} title${list.length > 1 ? 's' : ''}`;
+/** What to call the holder of these belts. */
+export function championWord(belts, orgs) {
+  const top = ORGS.filter(t => belts.includes(t)), rest = ['world', 'cont', 'nat'].filter(t => belts.includes(t)).map(t => `${TITLES[t]} champion`);
+  if (top.length) rest.unshift(isUndisputed(top, orgs) ? 'Undisputed world champion' : `${andList(top.map(t => TITLES[t]))} champion`);
+  return rest.join(', ');
+}
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const pick = (a, r) => a[Math.floor(r() * a.length)];
@@ -49,12 +69,18 @@ const emptyPast = from => ({ from, people: [], fights: [], reigns: [] });
 
 /**
  * Four numbers a bout: week, winner, loser, and the rest packed into one.
- * `held` is 1 if the winner (or first man, in a draw) came in with the belt, 2 if the other did.
+ * `held` is 1 if the winner (or first man, in a draw) came in as a champion, 2 if the other did, 3 if both.
  */
-export function logFight(w, { week, a, b, method, round, rounds, title = null, held = 0 }) {
-  w.past?.fights.push(week, seqOf(a), seqOf(b), METHODS.indexOf(method) | BELTS.indexOf(title) << 2 | round << 4 | rounds << 8 | held << 12);
+export function logFight(w, { week, a, b, method, round, rounds, titles = [], held = 0 }) {
+  const level = !titles.length ? 0 : BELTS.indexOf(isWorld(titles[0]) ? 'world' : titles[0]);
+  const orgs = ORGS.reduce((n, t, i) => n | (titles.includes(t) ? 1 << i : 0), 0);
+  w.past?.fights.push(week, seqOf(a), seqOf(b), METHODS.indexOf(method) | level << 2 | round << 4 | rounds << 8 | held << 12 | orgs << 14);
 }
-export const unpack = code => ({ method: METHODS[code & 3], title: BELTS[code >> 2 & 3] || null, round: code >> 4 & 15, rounds: code >> 8 & 15, held: code >> 12 & 3 });
+/** `title` is the level of the fight, `belts` what exactly was at stake. */
+export function unpack(code) {
+  const title = BELTS[code >> 2 & 3] || null, orgs = ORGS.filter((t, i) => code >> 14 & 1 << i);
+  return { method: METHODS[code & 3], title, belts: orgs.length ? orgs : title ? [title] : [], round: code >> 4 & 15, rounds: code >> 8 & 15, held: code >> 12 & 3 };
+}
 
 export const openReign = (w, title) => w.past?.reigns.findLast(r => r.t === title && r.to === null);
 export function vacate(w, title, week) {
@@ -66,6 +92,21 @@ export function crown(w, title, id, week) {
   vacate(w, title, week);
   w.champs[title] = id;
   w.past?.reigns.push({ t: title, id, from: week, to: null, def: 0 });
+}
+
+/** The world title splits as the sanctioning bodies are founded. Whoever has it then keeps every piece. */
+export function foundOrgs(w, week) {
+  const due = ORGS.filter(t => !(t in w.champs) && week >= (ORG_YEAR[t] - 2027) * YEAR);
+  if (!due.length) return;
+  const champ = w.champs.world;
+  if ('world' in w.champs) { vacate(w, 'world', week); delete w.champs.world; }
+  for (const t of due) {
+    w.champs[t] = null;
+    if (!champ) continue;
+    crown(w, t, champ, week);
+    const reign = openReign(w, t);
+    if (reign) reign.split = 1; // his by birthright, not another title won
+  }
 }
 
 /** Leaves the division and enters the books, if he ever boxed for money. */
@@ -120,10 +161,12 @@ export function createWorld({ country, division = 'welter', random = Math.random
 
 export const byId = (w, id) => w.list.find(f => f.id === id);
 /** The lowest a champion can be ranked while he has the belt. */
-export const BELT_RANK = { world: 1, cont: 10, nat: 20 };
-/** Professionals from the top down, by points and belts. The player is slotted in if given. */
+export const BELT_RANK = { cont: 10, nat: 20 };
+/** Professionals from the top down: world champions first, most belts first, then by points. The player is slotted in if given. */
 export function ranking(w, me = null) {
-  const all = [...w.list.filter(f => f.pro), ...(me ? [me] : [])].sort((a, b) => b.pts - a.pts);
+  const belts = {};
+  for (const t of ['world', ...ORGS]) if (w.champs[t]) belts[w.champs[t]] = (belts[w.champs[t]] || 0) + 1;
+  const all = [...w.list.filter(f => f.pro), ...(me ? [me] : [])].sort((a, b) => (belts[b.id] || 0) - (belts[a.id] || 0) || b.pts - a.pts);
   for (const [title, lowest] of Object.entries(BELT_RANK)) { // from the top, so nobody placed is pushed down again
     const at = w.champs[title] ? all.findIndex(f => f.id === w.champs[title]) : -1;
     if (at >= lowest) all.splice(lowest - 1, 0, ...all.splice(at, 1));
@@ -132,7 +175,7 @@ export function ranking(w, me = null) {
 }
 
 export const eligible = (f, title, country) =>
-  title === 'world' || (title === 'nat' ? f.country === country : NATIONS[f.country].region === NATIONS[country].region);
+  isWorld(title) || (title === 'nat' ? f.country === country : NATIONS[f.country].region === NATIONS[country].region);
 
 export function news(w, week, text) {
   w.news.unshift({ week, text });
@@ -140,15 +183,15 @@ export function news(w, week, text) {
 }
 
 /** Give any belt nobody holds to the best man who doesn't already have a bigger one. */
-function crownVacant(w, country, week) {
+function crownVacant(w, country, week, busy = []) {
   if (w.past && week < w.past.from + 30) return; // a new division needs some results first
-  for (const title of ['world', 'cont', 'nat']) {
-    if (w.champs[title]) continue;
+  for (const title of ['world', ...ORGS, 'cont', 'nat']) {
+    if (w.champs[title] !== null) continue; // taken, or no such belt in these years
     const held = new Set(Object.values(w.champs));
-    const next = ranking(w).find(f => !held.has(f.id) && eligible(f, title, country));
+    const next = ranking(w).find(f => !held.has(f.id) && !busy.includes(f.id) && eligible(f, title, country));
     if (!next) continue;
     crown(w, title, next.id, week);
-    news(w, week, `${fullName(next)} wins the vacant ${TITLES[title].toLowerCase()} title.`);
+    news(w, week, `${fullName(next)} wins the vacant ${titleWords([title])}.`);
   }
 }
 
@@ -166,7 +209,8 @@ export function sendHome(f, { week, stopped = false, title = null, random = Math
 
 /** A week in the division without you: a few fights, birthdays, retirements, new faces. `busy` have a date with you, or an offer. */
 export function worldWeek(w, { week, country, busy = [], random = Math.random }) {
-  const pros = ranking(w), holds = f => BELTS.findLastIndex(t => t && w.champs[t] === f.id);
+  foundOrgs(w, week);
+  const pros = ranking(w), holds = f => (worldBelts(w, f.id).length ? 3 : w.champs.cont === f.id ? 2 : w.champs.nat === f.id ? 1 : 0);
   const ready = f => !busy.includes(f.id) && rested(f, week);
   const champs = Object.values(w.champs), pool = pros.filter(f => ready(f) && !champs.includes(f.id));
   for (let i = 0; i < 5 && pool.length > 1; i++) {
@@ -175,21 +219,20 @@ export function worldWeek(w, { week, country, busy = [], random = Math.random })
     simFight(w, a, b, { week, random });
   }
   // Champions defend about three times a year. A smaller champion can move up, and leaves his old belt behind.
-  for (const title of ['world', 'cont', 'nat']) {
+  // A world champion puts up every world belt he has, and now and then meets another champion for theirs.
+  const kings = pros.filter(f => holds(f) === 3);
+  for (const champ of kings) {
+    const mine = worldBelts(w, champ.id);
+    if (!mine.length || !ready(champ) || random() > 1 / 8) continue;
+    const rivals = kings.filter(f => f !== champ && ready(f) && holds(f) === 3), unify = rivals.length && random() < 0.15;
+    const foe = pick(unify ? rivals : pros.filter(f => ready(f) && holds(f) < 3).slice(0, 8), random);
+    if (foe) titleFight(w, champ, foe, [...mine, ...worldBelts(w, foe.id)], { week, random });
+  }
+  for (const title of ['cont', 'nat']) {
     const champ = byId(w, w.champs[title]);
     if (!champ || !ready(champ) || random() > 1 / 8) continue;
     const foe = pick(pros.filter(f => ready(f) && holds(f) < BELTS.indexOf(title) && eligible(f, title, country)).slice(0, 6), random);
-    if (!foe) continue;
-    const res = simFight(w, champ, foe, { week, random, title });
-    if (res.winner === foe) {
-      for (const t of ['nat', 'cont']) if (w.champs[t] === foe.id) vacate(w, t, week);
-      crown(w, title, foe.id, week);
-      news(w, week, `${fullName(foe)} beats ${fullName(champ)} and takes the ${TITLES[title].toLowerCase()} title.`);
-    } else {
-      const reign = openReign(w, title);
-      if (reign) reign.def++;
-      if (title === 'world') news(w, week, `${fullName(champ)} keeps the world title against ${fullName(foe)}.`);
-    }
+    if (foe) titleFight(w, champ, foe, [title], { week, random });
   }
   const amateurs = w.list.filter(f => !f.pro);
   for (let i = 0; i < 3; i++) {
@@ -199,18 +242,35 @@ export function worldWeek(w, { week, country, busy = [], random = Math.random })
   if (week % 4 === 0) turnover(w, { week, country, busy, random });
 }
 
+/** The winner takes every belt at stake. In a draw everyone keeps his own. */
+function titleFight(w, champ, foe, titles, { week, random }) {
+  const { winner, loser } = simFight(w, champ, foe, { week, random, titles }), won = [];
+  for (const t of titles) {
+    const reign = openReign(w, t);
+    if (!winner || w.champs[t] === winner.id) { if (reign) reign.def++; continue; }
+    crown(w, t, winner.id, week);
+    won.push(t);
+  }
+  if (won.length) for (const t of ['nat', 'cont']) if (!won.includes(t) && w.champs[t] === winner.id) vacate(w, t, week);
+  if (won.length && won.every(isWorld) && isUndisputed(titles, orgsIn(w))) news(w, week, `${fullName(winner)} beats ${fullName(loser)} and is the undisputed world champion.`);
+  else if (won.length) news(w, week, `${fullName(winner)} beats ${fullName(loser)} and takes the ${titleWords(won)}.`);
+  else if (isWorld(titles[0])) news(w, week, winner ? `${fullName(champ)} keeps the ${titleWords(titles)} against ${fullName(foe)}.` : `${fullName(champ)} and ${fullName(foe)} draw for the ${titleWords(titles)}.`);
+}
+
 /** What he can really do on the night. A gifted youngster is better than his ranking, so he climbs with a good record. */
 const ability = f => (f.pro ? f.pts * 0.4 + (990 + f.gift) * 0.6 : f.pts);
 
-function simFight(w, a, b, { week, random, title = null }) {
+function simFight(w, a, b, { week, random, titles = [] }) {
+  const title = titles[0] || null, has = f => titles.some(t => w.champs[t] === f.id);
+  const held = first => (title ? (has(first) ? 1 : 0) + (has(first === a ? b : a) ? 2 : 0) : 0);
   // A champion is a little harder to beat for his own belt.
-  const ea = expected(ability(a) + (title ? 60 : 0), ability(b)), r = random(), drawn = a.pro && random() < 0.04;
+  const ea = expected(ability(a) + (title && !has(b) ? 60 : 0), ability(b)), r = random(), drawn = a.pro && random() < 0.04;
   // World title fights went fifteen rounds until 1988.
-  const rounds = title === 'world' && week < (1988 - 2027) * YEAR ? 15 : title === 'nat' ? 10 : title ? 12 : roundsFor(Math.max(a.pts, b.pts));
+  const rounds = isWorld(title) && week < (1988 - 2027) * YEAR ? 15 : title === 'nat' ? 10 : title ? 12 : roundsFor(Math.max(a.pts, b.pts));
   if (drawn) {
     a.d++; b.d++;
     for (const f of [a, b]) sendHome(f, { week, title, random });
-    logFight(w, { week, a: a.id, b: b.id, method: 'Draw', round: rounds, rounds, title, held: title ? 1 : 0 });
+    logFight(w, { week, a: a.id, b: b.id, method: 'Draw', round: rounds, rounds, titles, held: held(a) });
     return { winner: null };
   }
   const winner = r < ea ? a : b, loser = winner === a ? b : a;
@@ -222,7 +282,7 @@ function simFight(w, a, b, { week, random, title = null }) {
   const swing = Math.round((title ? 48 : 24) * (1 - (winner === a ? ea : 1 - ea)));
   winner.pts += swing;
   loser.pts = Math.max(900, loser.pts - swing);
-  if (a.pro) logFight(w, { week, a: winner.id, b: loser.id, method: !ko ? 'Decision' : random() < 0.12 ? 'Retired' : 'KO', round: ko ? 1 + Math.floor(random() * rounds) : rounds, rounds, title, held: title ? (winner === a ? 1 : 2) : 0 });
+  if (a.pro) logFight(w, { week, a: winner.id, b: loser.id, method: !ko ? 'Decision' : random() < 0.12 ? 'Retired' : 'KO', round: ko ? 1 + Math.floor(random() * rounds) : rounds, rounds, titles, held: held(winner) });
   return { winner, loser, ko };
 }
 
@@ -247,8 +307,16 @@ function turnover(w, { week, country, busy, random }) {
       else if (age >= 22) leave(w, f, week);
     }
   }
+  // Nobody can box every mandatory challenger: the more world belts a man has, the sooner he gives one up. You keep yours.
+  for (const f of w.list.filter(x => !busy.includes(x.id))) {
+    const mine = worldBelts(w, f.id);
+    if (mine.length < 2 || random() > (mine.length - 1) * 0.08) continue;
+    const t = pick(mine, random);
+    vacate(w, t, week);
+    news(w, week, `${fullName(f)} gives up the ${titleWords([t])}.`);
+  }
   const home = pro => w.list.filter(f => f.pro === pro && f.country === country).length;
   while (count(true) < PROS) w.list.push(makeFighter(w, { pro: true, week, random, age: 19 + Math.floor(random() * 4), domestic: home(true) < 14 ? country : null }));
   while (count(false) < AMATEURS) w.list.push(makeFighter(w, { pro: false, week, random, age: 16, domestic: home(false) < 14 ? country : null }));
-  crownVacant(w, country, week);
+  crownVacant(w, country, week, busy);
 }

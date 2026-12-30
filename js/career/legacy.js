@@ -1,7 +1,7 @@
 // The books: careers added up from every bout and reign the division remembers,
 // the GOAT ladder and its formula, the record book and the yearbooks.
 import { FIRST_YEAR, yearOf } from './career.js';
-import { BELTS, ME, YEAR, idOf, unpack } from './world.js';
+import { ME, ORGS, YEAR, idOf, isUndisputed, isWorld, unpack } from './world.js';
 
 const start = year => (year - FIRST_YEAR) * YEAR;
 export const firstYear = c => yearOf(c.world.past.from);
@@ -9,6 +9,9 @@ export const firstYear = c => yearOf(c.world.past.from);
 /** Everyone who has boxed professionally, living or long gone. */
 export const everyone = c => [...c.world.past.people.map(p => ({ ...p, past: true, pro: true })), ...c.world.list.filter(f => f.pro), ...(c.pro ? [c.me] : [])];
 export const personOf = (c, id) => (id === ME ? c.me : c.world.list.find(f => f.id === id) || everyone(c).find(f => f.id === id));
+
+/** The world belts there were before a given week. */
+const orgsAt = (reigns, week) => ORGS.filter(t => reigns.some(r => r.t === t && r.from < week));
 
 let cache = { key: '' };
 /** Every career in numbers, by fighter id. */
@@ -18,24 +21,46 @@ export function ledger(c) {
   const map = new Map(), crowned = {};
   for (const f of everyone(c)) {
     const [w, l, d, ko] = f.base || [0, 0, 0, 0];
-    map.set(f.id, { f, id: f.id, w, l, d, ko, n: w + l + d, stopped: 0, rounds: 0, run: 0, streak: 0, start: 0, clean: true, titleW: 0, titleL: 0, champs: 0, worldWeeks: 0, longest: 0, first: null, last: null, best: (f.id === ME ? c.best : f.best) || 0, nat: { won: 0, def: 0 }, cont: { won: 0, def: 0 }, world: { won: 0, def: 0 }, champAt: null });
+    map.set(f.id, { f, id: f.id, w, l, d, ko, n: w + l + d, stopped: 0, rounds: 0, run: 0, streak: 0, start: 0, clean: true, titleW: 0, titleL: 0, champs: 0, worldWeeks: 0, longest: 0, first: null, last: null, best: (f.id === ME ? c.best : f.best) || 0, nat: { won: 0, def: 0 }, cont: { won: 0, def: 0 }, world: { won: 0, def: 0 }, extra: 0, undisputed: 0, belts: {}, champAt: null });
   }
+  const reigns = {};
   for (const r of past.reigns) {
     const s = map.get(r.id);
     if (!s) continue;
+    if (!r.split) s.belts[r.t] = (s.belts[r.t] || 0) + 1;
+    if (isWorld(r.t)) { (reigns[r.id] ||= []).push(r); continue; }
     s[r.t].won++;
     s[r.t].def += r.def;
-    if (r.t === 'world') {
-      const weeks = (r.to ?? c.week) - r.from;
-      s.worldWeeks += weeks;
-      s.longest = Math.max(s.longest, weeks);
-      s.champAt ??= r.from;
-      crowned[r.id] ??= r.from;
+  }
+  // However many belts he collects, he is world champion once until he has lost the last of them.
+  for (const [id, list] of Object.entries(reigns)) {
+    const s = map.get(id), end = r => r.to ?? c.week;
+    let from = null, to = null;
+    for (const r of list) {
+      if (from !== null && r.from <= to) {
+        if (!r.split) s.extra++;
+        s.worldWeeks += Math.max(0, end(r) - to);
+        to = Math.max(to, end(r));
+      } else {
+        s.world.won++;
+        s.worldWeeks += end(r) - r.from;
+        [from, to] = [r.from, end(r)];
+      }
+      s.longest = Math.max(s.longest, to - from);
+      if (r.t === 'world') s.world.def += r.def; // with four belts a defence is counted by the fight, below
+    }
+    s.champAt = crowned[id] = list[0].from;
+    for (const week of new Set(list.filter(r => !r.split).map(r => r.from))) {
+      if (isUndisputed(list.filter(r => r.from <= week && (r.to === null || r.to > week)).map(r => r.t), orgsAt(past.reigns, week + 1))) s.undisputed++;
     }
   }
   const { fights } = past;
   for (let i = 0; i < fights.length; i += 4) {
     const week = fights[i], a = map.get(idOf(fights[i + 1])), b = map.get(idOf(fights[i + 2])), x = unpack(fights[i + 3]);
+    if (x.belts.some(t => ORGS.includes(t))) {
+      if (a && x.held & 1) a.world.def++;
+      if (b && x.held & 2 && x.method === 'Draw') b.world.def++;
+    }
     for (const s of [a, b]) if (s) { s.n++; s.rounds += x.round; s.first ??= week; s.last = week; }
     if (x.method === 'Draw') {
       for (const s of [a, b]) if (s) { s.d++; s.run = 0; }
@@ -71,7 +96,10 @@ export const FORMULA = [
   { name: 'National defences', each: 3, of: s => s.nat.def },
   { name: 'Continental titles', each: 18, of: s => s.cont.won },
   { name: 'Continental defences', each: 6, of: s => s.cont.def },
-  { name: 'World titles', each: 50, of: s => s.world.won },
+  { name: 'World champion', each: 50, of: s => Math.min(1, s.world.won) },
+  { name: 'World champion again', each: 20, of: s => Math.max(0, s.world.won - 1) },
+  { name: 'More world belts won as champion', each: 15, of: s => s.extra || 0 },
+  { name: 'Times undisputed', each: 40, of: s => s.undisputed || 0 },
   { name: 'World defences', each: 20, of: s => s.world.def },
   { name: 'Full years as world champion', each: 10, of: s => Math.floor(s.worldWeeks / YEAR) },
   { name: 'Reached No. 1 in the rankings', each: 15, of: s => (s.best === 1 ? 1 : 0) }
@@ -98,7 +126,7 @@ export function boutsOf(c, id) {
   const { fights } = c.world.past, seq = id === ME ? 0 : Number(id.slice(1)), out = [];
   for (let i = fights.length - 4; i >= 0; i -= 4) if (fights[i + 1] === seq || fights[i + 2] === seq) {
     const x = bout(fights, i), first = x.a === id;
-    out.push({ ...x, foe: first ? x.b : x.a, result: x.method === 'Draw' ? 'D' : first ? 'W' : 'L', defence: x.held === (first ? 1 : 2) });
+    out.push({ ...x, foe: first ? x.b : x.a, result: x.method === 'Draw' ? 'D' : first ? 'W' : 'L', defence: !!(x.held & (first ? 1 : 2)) });
   }
   return out;
 }
@@ -114,7 +142,9 @@ export function recordBook(c) {
   const all = goats(c), champs = all.filter(s => s.champAt !== null), years = v => v.toFixed(1);
   const least = (list, value) => list.map(s => ({ s, v: value(s) })).sort((a, b) => a.v - b.v).slice(0, 5);
   return [
-    ['Most world title wins', top(all, s => s.world.won)],
+    ['Most times world champion', top(all, s => s.world.won)],
+    ['Most world belts won', top(all, s => s.world.won + s.extra)],
+    ['Most times undisputed', top(all, s => s.undisputed)],
     ['Most world title defences', top(all, s => s.world.def)],
     ['Longest single world reign', top(all, s => s.longest), v => `${years(v / YEAR)} yrs`],
     ['Longest as world champion, all reigns', top(all, s => s.worldWeeks), v => `${years(v / YEAR)} yrs`],
@@ -131,7 +161,7 @@ export function recordBook(c) {
     ['Most fights', top(all, s => s.n)],
     ['Most rounds boxed', top(all, s => s.rounds)],
     ['Longest career', top(all, s => (s.last - s.first) / YEAR), v => `${years(v)} yrs`]
-  ];
+  ].filter(([, list]) => list.length);
 }
 
 /** One year: champions at the end of it, fighter of the year, title fights, comings and goings. */
@@ -152,10 +182,17 @@ export function yearbook(c, year) {
     a.v += worth; a.w++; if (x.method !== 'Decision') a.ko++; b.v -= 5; b.l++;
   }
   for (const s of Object.values(score)) if (!best || s.v > best.v) best = s;
-  const holder = t => reigns.findLast(r => r.t === t && r.from < to && (r.to === null || r.to >= to));
+  // World champions first, the one with most belts on top; everyone once.
+  const champs = [];
+  for (const t of [...ORGS, 'world', 'cont', 'nat']) {
+    const id = reigns.findLast(r => r.t === t && r.from < to && (r.to === null || r.to >= to))?.id, x = champs.find(y => y.id === id);
+    if (x) x.belts.push(t); else if (id) champs.push({ id, belts: [t] });
+  }
+  const size = x => x.belts.filter(isWorld).length;
+  champs.sort((a, b) => size(b) - size(a));
   return {
     year, n, kos, titles: titles.reverse(), best,
-    champs: Object.fromEntries(BELTS.slice(1).map(t => [t, holder(t)?.id])),
+    champs, orgs: orgsAt(reigns, to),
     left: [...map.values()].filter(s => s.f.past && s.f.end >= from && s.f.end < to && (s.world.won || s.cont.won || s.nat.won)).map(s => s.id)
   };
 }

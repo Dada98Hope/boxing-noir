@@ -4,16 +4,16 @@ import { NATIONS } from '../data/nations.js';
 import { divisionOf } from '../data/divisions.js';
 import { age } from './career.js';
 import { boutsOf, goatPoints, goats, personOf } from './legacy.js';
-import { ME, fullName } from './world.js';
+import { ME, TITLES, fullName } from './world.js';
 
 /** What is kept of a career once it's over, or null if he never boxed for money. */
 export function biography(c) {
   const all = goats(c), s = all.find(x => x.id === ME);
   if (!s) return null;
   const { f, pts, place, id, ...stats } = s, { first, last, nick, country, city, look, born } = c.me;
-  const bouts = boutsOf(c, ME).map(({ week, foe, result, method, round, rounds, title, defence }) => {
+  const bouts = boutsOf(c, ME).map(({ week, foe, result, method, round, rounds, title, belts, defence }) => {
     const h = c.history.find(x => x.pro && x.week === week), p = h ? null : personOf(c, foe);
-    return { week, name: h?.name || (p?.first ? fullName(p) : p?.last) || 'Unknown', country: h?.country || p?.country || country, result, method, round, rounds, title, defence };
+    return { week, name: h?.name || (p?.first ? fullName(p) : p?.last) || 'Unknown', country: h?.country || p?.country || country, result, method, round, rounds, title, belts, defence };
   });
   return {
     id: c.id, week: c.week, age: age(c), division: c.division, me: { first, last, nick, country, city, look, born, pro: true },
@@ -37,7 +37,7 @@ export function isGreat(g) {
       && !!NATIONS[g.me.country] && [g.me.first, g.me.last].every(x => typeof x === 'string') && !!g.me.look
       && ['n', 'w', 'l', 'd', 'ko', 'stopped', 'rounds', 'streak', 'titleW', 'titleL', 'champs', 'worldWeeks', 'best', 'first', 'last'].every(k => n(s[k]))
       && ['nat', 'cont', 'world'].every(t => n(s[t].won) && n(s[t].def))
-      && g.bouts.every(b => n(b.week) && NATIONS[b.country] && typeof b.name === 'string')
-      && g.reigns.every(r => ['nat', 'cont', 'world'].includes(r.t) && [r.from, r.to, r.def].every(n)) && Array.isArray(g.medals);
+      && g.bouts.every(b => n(b.week) && NATIONS[b.country] && typeof b.name === 'string' && (b.belts === undefined || b.belts.every(t => Object.hasOwn(TITLES, t))))
+      && g.reigns.every(r => Object.hasOwn(TITLES, r.t) && [r.from, r.to, r.def].every(n)) && Array.isArray(g.medals);
   } catch { return false; }
 }

@@ -1,7 +1,7 @@
 // The save slot and settings. Everything is written after every step, so closing
 // the app in the middle of a hand brings you back to the same hand.
 // The division's past is big and changes once a week at most, so it has a slot of its own.
-import { upgrade } from './career/career.js';
+import { outdated, upgrade } from './career/career.js';
 import { addGreats, biography, isGreat } from './career/greats.js';
 import { THEMES } from './data/themes.js';
 import { cleanPrefs } from './prefs.js';
@@ -25,7 +25,7 @@ function load() {
   if (!c) return null;
   const past = read(PAST);
   if (past?.id === c.id) { c.world.past = past.past; written = stamp(c); }
-  upgraded = !c.world.past;
+  upgraded = outdated(c);
   return upgrade(c);
 }
 
@@ -76,4 +76,4 @@ export const app = {
   }
 };
 if (app.career?.retired) app.keep([biography(app.career)]); // retired before this list existed
-if (upgraded) app.save(); // a past is made up once, then it stays
+if (upgraded) app.save(); // what was added to an older career is made up once, then it stays

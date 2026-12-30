@@ -4,13 +4,14 @@ import {
   CUPS, JOB_PAY, LIVING, STAFF, age, beltsOf, canDo, canTurnPro, condition, cupsAhead, dateText, enterCup, foeCondition, foeOf, hire, isFightWeek, openBout,
   SHOT_STREAK, movedOf, rankOf, retire, scoutReport, sign, spendWeek, turnPro, wages, yearOf
 } from '../career/career.js';
+import { statsOf } from '../career/legacy.js';
 import { ROPES, limitFor, restFor } from '../engine/bout.js';
-import { ME, TITLES, ageOf, byId, expected, fullName, fullRecord, ranking, recordText } from '../career/world.js';
+import { ME, TITLES, ageOf, byId, championWord, expected, fullName, fullRecord, isUndisputed, isWorld, orgsIn, ranking, recordText, titleWords } from '../career/world.js';
 import { POWER_NOTE, divisionOf } from '../data/divisions.js';
 import { NATIONS } from '../data/nations.js';
 import { filmHtml, openFighter, openGoats, openHistory, openGreats } from './books.js';
 import { openSaves } from './saves.js';
-import { $, ICON, belt, beltRow, brief, cash, esc, faceBox, flag, moved, plural, ringName, toast } from './dom.js';
+import { $, ICON, belt, beltPics, beltRow, brief, cash, esc, faceBox, flag, moved, plural, ringName, toast } from './dom.js';
 import { openChangelog } from './changelog.js';
 import { openSettings } from './settings.js';
 import { closeSheet, openSheet, refreshSheet } from './sheet.js';
@@ -41,7 +42,7 @@ function draw() {
     <header class="me">${faceBox(me, c().week, 'm', { health: 100 - c().fatigue * 0.3, guard: false })}
       <div class="about"><h2>${esc(fullName(me))}</h2><p>${me.nick ? `“${esc(me.nick)}” · ` : ''}${status}</p><p>${fullRecord(me)} · age ${age(c())}</p></div>
       <div class="money"><b class="tabular">${brief(c().money)}</b><span>${c().pro || wages(c()) ? `−${cash(wages(c()) + (c().pro ? LIVING : 0))}/wk` : 'Money'}</span></div></header>
-    ${beltRow([...belts].reverse())}
+    ${beltRow([...belts].reverse(), isUndisputed(belts, orgsIn(c().world)))}
     ${c().retired ? retiredBox() : `${mainBox()}${weekBox()}`}
     <nav class="nav">${[['ranks', ICON.stats, 'Rankings'], ['goats', ICON.crown, 'GOATs'], ['history', ICON.book, 'History'], ['record', ICON.trophy, 'Record'], ['team', ICON.people, 'Team'], ['more', ICON.menu, 'More']].map(([d, i, n]) => `<button class="btn" data-do="${d}">${i}${n}</button>`).join('')}</nav>
     ${c().world.news.length ? `<p class="news-line">${esc(c().world.news[0].text)}</p>` : ''}
@@ -98,11 +99,10 @@ function weekBox() {
 }
 
 function retiredBox() {
-  const { me, reigns, medals, earned, best } = c();
-  const count = t => reigns.filter(r => r.title === t).length;
-  return `<section class="card-box gold"><h3><b>${reigns.some(r => r.title === 'world') ? 'A world champion' : reigns.length ? 'A champion' : 'A good career'}</b></h3>
+  const { me, reigns, medals, earned, best } = c(), books = statsOf(c(), ME); // there a defence counts once, however many belts he had
+  return `<section class="card-box gold"><h3><b>${reigns.some(r => isWorld(r.title)) ? 'A world champion' : reigns.length ? 'A champion' : 'A good career'}</b></h3>
     <div class="facts"><div><b>${recordText(me)}</b><span>Record, ${me.ko} KO</span></div><div><b>${best ? `#${best}` : '–'}</b><span>Best ranking</span></div><div><b>${brief(earned)}</b><span>Earned</span></div>
-    <div><b>${count('world')}</b><span>World titles</span></div><div><b>${reigns.reduce((s, r) => s + r.defences, 0)}</b><span>Defences</span></div><div><b>${medals.length}</b><span>Medals</span></div></div>
+    <div><b>${reigns.filter(r => isWorld(r.title) && !r.split).length}</b><span>World belts won</span></div><div><b>${books ? books.world.def + books.cont.def + books.nat.def : 0}</b><span>Defences</span></div><div><b>${medals.length}</b><span>Medals</span></div></div>
     <button class="btn" data-do="goats">Your place among the greatest</button><button class="btn" data-do="greats">Your greatest fighters</button><button class="btn primary" data-do="again">Start a new career</button></section>`;
 }
 
@@ -139,6 +139,8 @@ export function bindGym() {
 
 /* ------------------------------------------------------------------ sheets */
 
+const upper = s => s[0].toUpperCase() + s.slice(1);
+
 function openOffer(i) {
   const o = c().offers[i], f = byId(c().world, o.foe), camp = foeCondition(f, o.short);
   const banned = c().banned > c().week + 0;
@@ -146,7 +148,7 @@ function openOffer(i) {
     title: o.event,
     render: () => `<div class="vs">${faceBox(f, c().week, 'm')}<div><b>${esc(ringName(f))}</b><span>${flag(f.country)} ${NATIONS[f.country].name} · age ${ageOf(f, c().week)}</span><span>${fullRecord(f)}${f.pro ? ` · ranked #${ranking(c().world, c().me).indexOf(f) + 1}` : ''}</span></div></div>
       <div class="facts"><div><b>${o.rounds}</b><span>Rounds</span></div><div><b>${plural(o.weeks, 'week')}</b><span>To prepare</span></div><div><b>${o.purse ? brief(o.purse) : 'None'}</b><span>Purse</span></div></div>
-      <div class="list"><div>${esc(o.venue)}</div><div>${{ Favourite: 'You’d be the favourite', Even: 'An even fight', Underdog: 'You’d be the underdog', 'Long shot': 'Almost nobody gives you a chance' }[oddsWord(f)]}. He’ll start with about ${camp.health} health.</div>${c().me.pro ? `<div class="muted">${POWER_NOTE[divisionOf(c().division).power]}</div>` : ''}${o.titles.length ? `<div>${belt(o.titles[0])}${TITLES[o.titles[0]]} title on the line</div>` : ''}</div>
+      <div class="list"><div>${esc(o.venue)}</div><div>${{ Favourite: 'You’d be the favourite', Even: 'An even fight', Underdog: 'You’d be the underdog', 'Long shot': 'Almost nobody gives you a chance' }[oddsWord(f)]}. He’ll start with about ${camp.health} health.</div>${c().me.pro ? `<div class="muted">${POWER_NOTE[divisionOf(c().division).power]}</div>` : ''}${o.titles.length ? `<div>${beltPics(o.titles)}${upper(titleWords(o.titles))} on the line${o.titles.length > 1 ? ', winner takes all' : ''}</div>` : ''}</div>
       ${filmHtml(f, c().scouted[f.id] || 0)}
       <button class="btn primary pinned" data-do="sign" ${banned ? 'disabled' : ''}>${banned ? `Medical break: ${plural(c().banned - c().week, 'week')}` : 'Sign the fight'}</button>`,
     on: { sign: () => { if (!sign(c(), o)) return; app.save(); closeSheet(); sfx.bell(); draw(); $('gym').querySelector('.scroll').scrollTop = 0; } }
@@ -155,12 +157,12 @@ function openOffer(i) {
 
 function openRanks() {
   const all = ranking(c().world, c().pro ? c().me : null), at = all.indexOf(c().me);
-  const champ = f => beltsOf(c(), f.id).map(b => `${TITLES[b]} champion`).join(', ');
+  const champ = f => championWord(beltsOf(c(), f.id), orgsIn(c().world));
   const row = (f, i) => `<button class="table-row ${f.id === ME ? 'you' : ''}" data-do="${f.id === ME ? '' : 'foe'}" data-v="${f.id}"><b class="tabular">${i + 1}${moved(movedOf(c(), f.id, i + 1))}</b><span>${flag(f.country)} ${esc(fullName(f))}${beltsOf(c(), f.id).reverse().map(t => ` ${belt(t)}`).join('')}<small>${champ(f) || (f.nick ? `“${esc(f.nick)}”` : `Age ${ageOf(f, c().week)}`)}</small></span><span class="tabular">${recordText(f)}<small>${f.ko} KO</small></span></button>`;
   const show = all.map((f, i) => [f, i]).filter(([, i]) => i < 15 || Math.abs(i - at) <= 3 && at >= 0);
   openSheet({
     title: divisionOf(c().division).name,
-    render: () => `<p class="hint">Arrows show places gained or lost in the last four weeks. The world champion is always number 1.</p><div>${show.map(([f, i], k) => (k && i > show[k - 1][1] + 1 ? '<p class="news-line">···</p>' : '') + row(f, i)).join('')}</div>
+    render: () => `<p class="hint">Arrows show places gained or lost in the last four weeks. World champions are ranked first, the one with most belts on top.</p><div>${show.map(([f, i], k) => (k && i > show[k - 1][1] + 1 ? '<p class="news-line">···</p>' : '') + row(f, i)).join('')}</div>
       <div class="group"><h3>News</h3><div class="list">${c().world.news.slice(0, 12).map(n => `<div>${esc(n.text)} <span class="muted">${dateText(n.week)}</span></div>`).join('') || '<div class="muted">Quiet so far.</div>'}</div></div>`,
     on: { foe: v => openFighter(v, openRanks) }
   });
@@ -198,7 +200,8 @@ const RULES = `<div class="list">
   <div><b>Between rounds</b> each corner gives back ${restFor(4).join(' to ')} health in a short fight and ${restFor(12).join(' to ')} over twelve rounds, plus stamina and cutman, and more if you’re badly hurt. Never above what you started with.</div>
   <div><b>After the last bell</b> the points decide. Level cards are a draw, except for amateurs.</div>
   <div><b>Heavier men hit harder:</b> bigger blinds, more knockouts.</div>
-  <div><b>Title shots go to fighters on a run.</b> Win ${SHOT_STREAK.nat} in a row for a national shot, ${SHOT_STREAK.cont} for a continental or world one, and be ranked high enough.</div></div>`;
+  <div><b>Title shots go to fighters on a run.</b> Win ${SHOT_STREAK.nat} in a row for a national shot, ${SHOT_STREAK.cont} for a continental or world one, and be ranked high enough.</div>
+  <div><b>There are four world belts:</b> WBA, WBC, IBF and WBO. A champion puts up all he has every time, and can meet the other champions for theirs. Hold all four and you’re undisputed.</div></div>`;
 export const openRules = () => openSheet({ title: 'The rules', render: () => RULES });
 
 function openMore() {

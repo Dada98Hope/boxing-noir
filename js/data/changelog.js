@@ -2,6 +2,16 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '1.8.0', date: '2026-12-30', title: 'Four world belts',
+    changes: [
+      'The world title is now four belts: WBA, WBC, IBF and WBO. Every one has its own look, champion and history.',
+      'Hold as many as you can win. Champions put up all their belts at once and can meet each other to unify them. Hold all four and you’re undisputed.',
+      'In careers already under way, whoever has the world title gets all four. The old title stays in the history books.',
+      'World champions are ranked first, the one with most belts on top.',
+      'GOAT points for unifying and being undisputed. Winning a world title back counts for less than the first time.'
+    ]
+  },
+  {
     version: '1.7.0', date: '2026-12-30', title: 'Harder punches',
     changes: [
       'More knockouts again, scaled by the length of the fight. One hand can cost up to 70 health in the shortest fights, 60 over eight rounds and 50 over twelve.',

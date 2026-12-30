@@ -31,14 +31,20 @@ export const ringName = f => (f.nick ? `${f.first} “${f.nick}” ${f.last}` : 
 const BELT = {
   nat: ['#1F7A4C', '#125233', '#D08A4E', '#8A5226', '<circle cx="24" cy="10" r="8" fill="M" stroke="E"/><path d="M24 4.800l1.500 3.200 3.500.4-2.600 2.400.7 3.500-3.100-1.700-3.100 1.700.7-3.500-2.600-2.400 3.500-.4z" fill="E"/>', '<circle cx="11" cy="10" r="2.600" fill="M"/><circle cx="37" cy="10" r="2.600" fill="M"/>'],
   cont: ['#2C5FC4', '#1B3E85', '#D5DBE6', '#6E7A90', '<path d="M15.500 3h17v7.500c0 4.500-4 7-8.500 8.300-4.500-1.300-8.500-3.800-8.500-8.300z" fill="M" stroke="E"/><path d="M24 4.500v12.500M17 9.500h14M19.500 5c1.500 4 1.500 7 .5 10M28.500 5c-1.500 4-1.500 7-.5 10" stroke="E" fill="none"/>', '<path d="M8.500 6.500h5v7h-5zM34.500 6.500h5v7h-5z" fill="M"/>'],
+  // The four world belts carry their letters.
+  wba: ['#24262D', '#5B5F6B', '#F0C552', '#7A5209', '<circle cx="24" cy="10" r="9" fill="M" stroke="E"/><circle cx="24" cy="10" r="7" fill="none" stroke="E" stroke-width=".5"/><text x="24" y="12" text-anchor="middle" font-size="5.6" font-weight="900" fill="E">WBA</text>', '<path d="M6 7.500h6v5H6zM36 7.500h6v5h-6z" fill="M"/>'],
+  wbc: ['#F1EBDC', '#A79C80', '#E9B93C', '#17603A', '<path d="M24 .8l8 4.600v9.200l-8 4.600-8-4.600V5.400z" fill="M" stroke="E"/><text x="24" y="12" text-anchor="middle" font-size="5.6" font-weight="900" fill="E">WBC</text>', '<circle cx="8" cy="10" r="2.300" fill="#1E8A54"/><circle cx="13" cy="10" r="1.500" fill="#C2322E"/><circle cx="35" cy="10" r="1.500" fill="#C2322E"/><circle cx="40" cy="10" r="2.300" fill="#1E8A54"/>'],
+  ibf: ['#A3172F', '#5F0A1A', '#E8EBF0', '#8A1027', '<path d="M14 2.500h20v9c0 4-5 6.500-10 8-5-1.500-10-4-10-8z" fill="M" stroke="E"/><text x="24" y="12" text-anchor="middle" font-size="5.6" font-weight="900" fill="E">IBF</text>', '<path d="M9 6l1.200 2.800 3 .3-2.300 2 .7 3L9 12.500 6.400 14.100l.7-3-2.300-2 3-.3zM39 6l1.200 2.800 3 .3-2.300 2 .7 3L39 12.500l-2.600 1.600.7-3-2.300-2 3-.3z" fill="M"/>'],
+  wbo: ['#6A3FB5', '#3E2175', '#F0C552', '#3E2175', '<path d="M12 10L18 2h12l6 8-6 8H18z" fill="M" stroke="E"/><text x="24" y="12" text-anchor="middle" font-size="5.6" font-weight="900" fill="E">WBO</text>', '<path d="M5 10l2.500-3 2.500 3-2.500 3zM38 10l2.500-3 2.500 3-2.500 3z" fill="M"/>'],
   world: ['#C2322E', '#7E1A18', '#F0C552', '#93650F', '<path d="M24 .8l4.200 2.400 5.300-.4 1 5L38 10l-3.500 2.200-1 5-5.300-.4L24 19.200l-4.200-2.400-5.300.4-1-5L10 10l3.500-2.200 1-5 5.300.4z" fill="M" stroke="E"/><path d="M18.500 13.500l-1-6 3.500 2.300 3-4 3 4 3.500-2.300-1 6z" fill="E"/><circle cx="24" cy="11.300" r="1.300" fill="#FF6B66"/>', '<path d="M7 6l3 4-3 4-3-4zM41 6l3 4-3 4-3-4z" fill="M"/>']
 };
 export const belt = (t, cls = '') => {
   const [strap, seam, metal, edge, plate, studs] = BELT[t], paint = s => s.replaceAll('"M"', `"${metal}"`).replaceAll('"E"', `"${edge}"`);
   return `<svg class="belt-pic ${cls}" viewBox="0 0 48 20" role="img" aria-label="${TITLES[t]} belt"><path d="M1.500 6.500Q24 1.500 46.500 6.500V13.500Q24 18.500 1.500 13.500Z" fill="${strap}" stroke="${seam}"/>${paint(studs)}${paint(plate)}</svg>`;
 };
+export const beltPics = list => list.map(t => belt(t)).join('');
 /** The belts someone holds now, with their names. */
-export const beltRow = (list, word = t => TITLES[t]) => (list.length ? `<div class="belts">${list.map(t => `<span class="belt ${t}">${belt(t)}${word(t)}</span>`).join('')}</div>` : '');
+export const beltRow = (list, undisputed = false) => (list.length ? `<div class="belts">${undisputed ? '<span class="belt world">Undisputed</span>' : ''}${list.map(t => `<span class="belt ${t}">${belt(t)}${TITLES[t]}</span>`).join('')}</div>` : '');
 
 let timer;
 export function toast(msg, ms = 2600) {
