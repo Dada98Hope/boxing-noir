@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HANDS, act, blindsFor, corner, createBout, dealStreet, legal, scoreRound, settle, startHand, totals, fightSense } from '../public/js/engine/bout.js';
+import { HANDS, LIMIT, act, blindsFor, corner, createBout, dealStreet, legal, scoreRound, settle, startHand, totals, fightSense, health, roundNet } from '../public/js/engine/bout.js';
 import { makeCard } from '../public/js/engine/cards.js';
 import { decide } from '../public/js/engine/bot.js';
 import { playBout, someone } from '../tools/balance.js';
@@ -11,17 +11,25 @@ const card = s => makeCard({ A: 14, K: 13, Q: 12, J: 11, T: 10 }[s[0]] || Number
 /** Cards come off the end: button's two, big blind's two, then the board. */
 const stacked = (button, big, board) => [...button, ...big, ...board].map(card).reverse();
 
-test('health is conserved inside a round and only grows in the corner', () => {
+test('health only goes down, except in the corner, and one hand costs 50 at most', () => {
   for (let i = 0; i < 25; i++) {
     const t = createBout({ fighters: [someone(), someone()], rounds: 3 });
-    let sum = 200;
+    let was = [100, 100];
     while (!t.outcome) {
       if (t.phase === 'act') act(t, decide(t, t.turn, Math.random, { samples: 25 }));
       else if (t.phase === 'deal') dealStreet(t);
-      else if (t.phase === 'showdown') settle(t);
-      else if (t.phase === 'corner') sum += corner(t).reduce((a, b) => a + b);
-      else startHand(t);
-      assert.equal(t.players[0].stack + t.players[1].stack + t.pot, sum);
+      else if (t.phase === 'showdown') {
+        const r = settle(t), now = t.players.map(p => p.stack);
+        assert.equal(was[0] - now[0] + was[1] - now[1], r.damage);
+        assert.ok(now[0] === was[0] || now[1] === was[1], 'only one is hurt');
+        assert.ok(r.damage <= LIMIT);
+        was = now;
+      } else if (t.phase === 'corner') {
+        const got = corner(t);
+        was = was.map((h, k) => h + got[k]);
+        assert.ok(was.every(h => h <= 100));
+      } else startHand(t);
+      if (t.phase === 'act' || t.phase === 'deal') assert.deepEqual(t.players.map(p => health(p) + p.totalBet), was);
       assert.ok(t.players.every(p => p.stack >= 0));
     }
   }
@@ -44,14 +52,20 @@ test('whoever loses less health wins the round', () => {
   assert.deepEqual(scoreRound(0, [0, 0]), [10, 10]);
 });
 
-test('losing everything is a knockout', () => {
+test('an all-in from full health is a knockdown, and the next one is a knockout', () => {
   const t = two();
-  startHand(t, { deck: stacked(['As', 'Ah'], ['Ks', 'Kh'], ['2c', '7d', '9s', 'Jc', '3h']) });
-  const button = t.dealer;
-  act(t, { type: 'raise', to: 100 });
-  act(t, { type: 'call' });
-  while (t.phase === 'deal') dealStreet(t);
-  settle(t);
+  const allIn = () => {
+    startHand(t, { deck: stacked(['As', 'Ah'], ['Ks', 'Kh'], ['2c', '7d', '9s', 'Jc', '3h']) });
+    act(t, { type: 'raise', to: 100 });
+    act(t, { type: 'call' });
+    while (t.phase === 'deal') dealStreet(t);
+    return settle(t);
+  };
+  const button = 1 - t.dealer, first = allIn();
+  assert.deepEqual([first.damage, first.down, first.ko, t.outcome], [50, true, false, null]);
+  assert.equal(t.players[button].stack, 100);
+  t.dealer = 1 - button; // the same man has the aces again
+  allIn();
   assert.equal(t.outcome.method, 'KO');
   assert.equal(t.outcome.winner, button);
   assert.equal(t.outcome.round, 1);
@@ -69,29 +83,50 @@ test('losing 40 in one hand is a knockdown and costs an extra point', () => {
   assert.equal(t.cards[0][down], 8);
 });
 
-test('the corner gives back 5 to 15, more when badly hurt', () => {
-  for (let i = 0; i < 40; i++) {
-    const t = two();
+test('the corner gives back 8 to 20, more when badly hurt or in long fights, less for backing off', () => {
+  const rest = (stack, rounds = 4, ran = [0, 0]) => {
+    const t = createBout({ fighters: [{ name: 'A' }, { name: 'B' }], rounds });
     foldRound(t);
-    t.players[1].stack = 40;
-    const [a, b] = corner(t);
-    assert.ok(a >= 5 && a <= 15 && b >= 17 && b <= 27);
+    t.ran = ran;
+    t.players[1].stack = stack;
+    const got = corner(t);
     assert.equal(t.round, 2);
     assert.equal(t.hand, 0);
-  }
+    return got[1];
+  };
+  const within = (lo, hi, ...o) => { for (let i = 0; i < 60; i++) { const x = rest(...o); assert.ok(x >= lo && x <= hi, `${x} not in ${lo}–${hi}`); } };
+  within(28, 40, 40);
+  within(32, 44, 40, 10);
+  within(10, 22, 40, 4, [0, 3]);
+  within(3, 3, 97); // never better than at the first bell
+  const t = two();
+  foldRound(t);
+  t.ran = [6, 0]; t.players[0].stack = 80; // six folds cost more than the corner had to give
+  assert.deepEqual([corner(t, () => 0)[0], t.lost], [0, [14, 0]]); // 8, and 6 for being 20 down
+});
+
+test('a fight saved under the old rules carries on', () => {
+  const t = two();
+  delete t.took; delete t.ran;
+  for (const p of t.players) delete p.aside;
+  t.roundStart = [90, 95];
+  t.players[0].stack = 130; t.players[1].stack = 55;
+  assert.equal(roundNet(t, 0), 40);
+  foldRound(t);
+  corner(t);
+  assert.ok(t.players[0].stack > 100, 'nothing is taken away');
 });
 
 test('backing off again and again puts you on the ropes', () => {
   const t = createBout({ fighters: [{ name: 'A' }, { name: 'B' }], rounds: 4 }), shots = [];
-  const total = t.players[0].stack + t.players[1].stack;
   const until = seat => { // seat folds whenever it can, the other one raises
     while (t.phase === 'act') act(t, t.turn === seat ? { type: 'fold' } : { type: 'raise', to: 6 });
     return settle(t).shot;
   };
   for (let i = 0; i < 5; i++) { startHand(t); shots.push(until(0)); }
-  assert.deepEqual(shots, [0, 4, 8, 12, 12]);
-  assert.equal(t.players[0].stack + t.players[1].stack, total);
-  t.players[0].stack = 3; t.players[1].stack = total - 3; // a last shot can finish it
+  assert.deepEqual(shots, [0, 5, 10, 15, 15]);
+  assert.equal(t.players[1].stack, 100);
+  t.players[0].stack = 3; // a last shot can finish it
   startHand(t);
   until(0);
   assert.equal(t.outcome.method, 'KO');

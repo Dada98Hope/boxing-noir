@@ -9,7 +9,11 @@
 //   'idle'     -> hand over, or the round is about to start; call startHand(t)
 //   'corner'   -> the bell went; call corner(t) for the minute's rest
 //
-// A round is won by whoever took health off the other. Lose all of it and it's a
+// Health only goes down: whoever loses a hand loses what he put in, and the winner is
+// simply unhurt. One hand can cost LIMIT at most; the rest of a fighter's health is set
+// aside (`aside`) while it's played, so an all-in means the limit. Only the corner heals.
+//
+// A round is won by whoever did more damage. Lose all your health and it's a
 // knockout; otherwise the scorecard decides. Seat 0 is the player, in either corner.
 
 import { bestHand, score, shuffledDeck } from './cards.js';
@@ -17,11 +21,14 @@ import { bestHand, score, shuffledDeck } from './cards.js';
 export const START_HEALTH = 100;
 export const HANDS = 6;            // hands in a round
 export const KNOCKDOWN = 40;       // lose this much in one hand and you're on the canvas
-export const REST = [5, 15];       // health your corner gives back between rounds
+export const LIMIT = 50;           // the most one hand can cost
+export const REST = [8, 20];       // health your corner gives back between rounds
+export const LONG = 4;             // and this much more in a fight of ten rounds or longer
+export const BACKED = [1, 9];      // folds before the flop in a round that go unpunished, and what each one after that costs you in the corner
 
-export const ROPES = [0, 4, 8, 12]; // extra health lost for folding before the flop again and again
+export const ROPES = [0, 5, 10, 15]; // extra health lost for folding before the flop again and again
 
-export const PATCH = 5;            // and one more for every so much health lost
+export const PATCH = 3;            // and one more for every so much health lost
 
 /**
  * Heavier men hit harder: bigger blinds, so fights end sooner. In the middle divisions
@@ -54,23 +61,37 @@ export function legal(t, seat) {
  * What folding before the flop would cost on top of the blind. The first time is free;
  * keep backing off and you're on the ropes, where the other man hits you for nothing.
  */
-export const ropes = (t, seat) => (t.street > 0 ? 0 : Math.min(t.players[seat].stack, ROPES[Math.min(t.players[seat].backing || 0, ROPES.length - 1)]));
+export const ropes = (t, seat) => (t.street > 0 ? 0 : Math.min(health(t.players[seat]), ROPES[Math.min(t.players[seat].backing || 0, ROPES.length - 1)]));
 
-/** Points so far as [red, blue]. */
+/** All the health a fighter has, including what the hand in progress can't touch. */
+export const health = p => p.stack + (p.aside || 0);
+
+/** Everything you have, or only the most one hand can cost. */
+export const allInWord = p => (p.aside ? 'Max' : 'All-in');
+
+/** Points so far as [you, him]. */
 export const totals = t => t.cards.reduce(([a, b], r) => [a + r[0], b + r[1]], [0, 0]);
 
-/** Health a fighter has won (+) or lost (−) this round, not counting the hand in progress. */
+/** Damage done minus damage taken this round, not counting the hand in progress. */
 export const roundNet = (t, seat) => {
-  const p = t.players[seat];
-  return p.stack + (t.phase === 'idle' || t.phase === 'corner' ? 0 : p.totalBet) - t.roundStart[seat];
+  const took = tookOf(t);
+  return took[1 - seat] - took[seat];
 };
+/** Health each has lost this round. Fights saved before 1.5.0 kept only what they started the round with. */
+function tookOf(t) {
+  if (!t.took) {
+    const p = t.players[0], net = p.stack + (t.phase === 'idle' || t.phase === 'corner' ? 0 : p.totalBet) - t.roundStart[0];
+    t.took = [Math.max(0, -net), Math.max(0, net)];
+  }
+  return t.took;
+}
 
 /* ----------------------------------------------------------------- creation */
 
 const emptyRead = () => ({ hands: 0, vpip: 0, pfr: 0, shoves: 0, aggActs: 0, callActs: 0, bigBets: 0, bluffsCaught: 0, faced: 0, gaveUp: 0 });
 
 const fighter = (id, f) => ({
-  hole: [], bet: 0, totalBet: 0, actedTo: null, folded: true, allIn: false, last: null, line: '', heat: 0, plan: null,
+  aside: 0, hole: [], bet: 0, totalBet: 0, actedTo: null, folded: true, allIn: false, last: null, line: '', heat: 0, plan: null,
   id, isHero: !!f.isHero, name: f.name, ref: f.ref ?? null, trait: f.trait || null,
   stack: f.health ?? START_HEALTH, startStack: f.health ?? START_HEALTH, corner: f.corner || 0,
   confidence: 55, tilt: 0, grudge: -1, foldRow: 0, backing: 0, met: f.met || 0,
@@ -88,13 +109,12 @@ export function createBout({ fighters, rounds, power = 'light', hands = HANDS, a
   const [sb, bb] = blindsFor(power, 1, rounds, amateur);
   const t = {
     v: 1, rounds, hands, power, amateur, sb, bb, history,
-    round: 1, hand: 0, handNum: 0, cards: [], nets: [], downs: [0, 0], knockdowns: [0, 0], roundStart: [0, 0], rest: null,
+    round: 1, hand: 0, handNum: 0, cards: [], nets: [], downs: [0, 0], knockdowns: [0, 0], took: [0, 0], ran: [0, 0], rest: null,
     phase: 'idle', street: 0, community: [], deck: [], pot: 0, currentBet: 0, minRaise: bb, dealer: random() < 0.5 ? 0 : 1,
     order: [], sbIdx: -1, bbIdx: -1, turn: -1, raises: 0, preflopAgg: -1, lastAgg: -1, runout: false, revealed: [],
     lateAgg: false, read: emptyRead(), result: null, outcome: null, log: [],
     players: fighters.map((f, i) => fighter(i, f))
   };
-  t.roundStart = t.players.map(p => p.stack);
   return t;
 }
 
@@ -124,6 +144,8 @@ export function startHand(t, { deck } = {}) {
   for (const p of t.players) {
     Object.assign(p, { hole: [], bet: 0, totalBet: 0, actedTo: null, folded: false, allIn: false, last: null, line: '', heat: 0, plan: null, didVpip: false, didPfr: false });
     p.hands++;
+    p.aside = Math.max(0, p.stack - LIMIT);
+    p.stack -= p.aside;
   }
   if (t.players[0].isHero) t.read.hands++;
   t.hand++;
@@ -215,7 +237,7 @@ export function act(t, action) {
     pushLog(t, `${p.name} checks.`);
   } else if (type === 'call') {
     paid = post(t, p, toCall);
-    p.last = { type: p.allIn ? 'allin' : 'call', verb: p.allIn ? 'All-in' : 'Call', amount: p.allIn ? p.bet : paid };
+    p.last = { type: p.allIn ? 'allin' : 'call', verb: p.allIn ? allInWord(p) : 'Call', amount: p.allIn ? p.bet : paid };
     if (t.street === 0) markVpip(t, p);
     else { p.callActs++; if (hero) t.read.callActs++; }
     pushLog(t, `${p.name} calls ${paid}${p.allIn ? ' (all-in)' : ''}.`);
@@ -240,7 +262,7 @@ export function act(t, action) {
         if (paid >= potBefore * 0.65) t.read.bigBets++;
       }
     }
-    p.last = { type: p.allIn ? 'allin' : 'raise', verb: p.allIn ? 'All-in' : opening ? 'Bet' : 'Raise', amount: p.bet };
+    p.last = { type: p.allIn ? 'allin' : 'raise', verb: p.allIn ? allInWord(p) : opening ? 'Bet' : 'Raise', amount: p.bet };
     pushLog(t, `${p.name} ${opening ? 'bets' : 'raises to'} ${p.bet}${p.allIn ? ' (all-in)' : ''}.`);
   }
 
@@ -295,6 +317,8 @@ export function dealStreet(t) {
 /** Pay the pot, land the damage, and see whether that ends the round or the fight. */
 export function settle(t, { random = Math.random } = {}) {
   if (t.phase !== 'showdown') throw new Error('not at showdown');
+  tookOf(t);
+  for (const p of t.players) { p.stack += p.aside || 0; p.aside = 0; }
   const live = inHand(t), pot = t.pot, uncontested = live.length === 1;
   const before = t.players.map(p => p.stack + p.totalBet);
   let winner = -1, winIds = [], label = '', shot = 0;
@@ -307,6 +331,7 @@ export function settle(t, { random = Math.random } = {}) {
     shot = ropes(t, l.id);
     l.stack -= shot;
     w.stack += shot;
+    if (t.street === 0) (t.ran ||= [0, 0])[l.id]++;
     l.backing = t.street === 0 ? (l.backing || 0) + 1 : 0;
     w.backing = 0;
     w.confidence = Math.min(100, w.confidence + 6);
@@ -336,6 +361,8 @@ export function settle(t, { random = Math.random } = {}) {
 
   const net = t.players[0].stack - before[0];
   const damage = Math.abs(net), hurt = net < 0 ? 0 : net > 0 ? 1 : -1;
+  for (const p of t.players) p.stack = Math.min(p.stack, before[p.id]); // hurting him doesn't heal you
+  if (hurt >= 0) t.took[hurt] += damage;
   if (winner >= 0) t.players[winner].won++;
   if (hurt === 0 && damage >= t.bb * 12) t.steam = t.handNum; // everyone noticed that one hurt
   for (const p of t.players) {
@@ -374,7 +401,7 @@ export function scoreRound(net, downs) {
 }
 
 function endRound(t) {
-  const net = t.players[0].stack - t.roundStart[0];
+  const net = roundNet(t, 0);
   t.nets.push(net);
   t.cards.push(scoreRound(net, t.downs));
   if (t.round < t.rounds) {
@@ -395,7 +422,15 @@ export const patch = health => Math.max(0, Math.floor((START_HEALTH - health) / 
 export function corner(t, random = Math.random) {
   if (t.phase !== 'corner') throw new Error('not between rounds');
   const [lo, hi] = REST;
-  t.rest = t.players.map(p => lo + Math.floor(random() * (hi - lo + 1)) + p.corner + patch(p.stack));
+  const [free, cost] = BACKED;
+  t.lost = [0, 0]; // health backing off really cost each of them here
+  t.rest = t.players.map((p, i) => {
+    const got = lo + Math.floor(random() * (hi - lo + 1)) + p.corner + patch(p.stack) + (t.rounds >= 10 ? LONG : 0);
+    const heals = n => Math.max(0, Math.min(p.startStack - p.stack, n)); // never better than at the first bell
+    const rest = heals(got - Math.max(0, (t.ran?.[i] || 0) - free) * cost);
+    t.lost[i] = heals(got) - rest;
+    return rest;
+  });
   t.players.forEach((p, i) => {
     p.stack += t.rest[i];
     p.tilt = Math.max(0, p.tilt - 12);
@@ -404,7 +439,8 @@ export function corner(t, random = Math.random) {
   [t.sb, t.bb] = blindsFor(t.power, t.round, t.rounds, t.amateur);
   t.hand = 0;
   t.downs = [0, 0];
-  t.roundStart = t.players.map(p => p.stack);
+  t.took = [0, 0];
+  t.ran = [0, 0];
   t.phase = 'idle';
   t.result = null;
   return t.rest;
@@ -423,8 +459,8 @@ export function retire(t) {
  *   chase   0–1: points are slipping away and something has to land
  */
 export function fightSense(t, seat) {
-  const left = t.hands - t.hand + 1, me = t.players[seat];
-  const net = me.stack + me.totalBet - t.roundStart[seat];
+  const left = t.hands - t.hand + 1;
+  const net = roundNet(t, seat);
   const blinds = left * (t.sb + t.bb) / 2; // what folding every hand to the bell would cost
   const pts = totals(t), lead = pts[seat] - pts[1 - seat], roundsLeft = t.rounds - t.round;
   const late = t.round / t.rounds;
