@@ -8,7 +8,7 @@
 // this hand. Weak players skip most of the reasoning and make the mistakes people make.
 
 import { fullDeck, score } from './cards.js';
-import { fightSense, inHand, legal } from './bout.js';
+import { fightSense, inHand, legal, ropes } from './bout.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, x) => a + (b - a) * x;
@@ -239,6 +239,7 @@ function mindset(t, bot, random, sense) {
   m.call += tired * 0.05;
   // A round nearly lost needs something to land; one nearly won only needs no accidents.
   const { protect, chase } = sense;
+  m.loose += ropes(t, bot.id) * 0.15; // on the ropes, more hands are worth a fight
   m.loose += chase * 0.55 - protect * 0.3;
   m.agg = clamp(m.agg + chase * 0.25, 0.1, 1);
   m.bluff = clamp(m.bluff * (1 - protect * 0.4) + chase * 0.16, 0.02, 0.7);
