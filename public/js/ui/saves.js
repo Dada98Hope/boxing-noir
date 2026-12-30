@@ -1,7 +1,7 @@
 // The saved career, and moving it to another device.
 import { app } from '../app.js';
 import { age, dateText } from '../career/career.js';
-import { fullName, recordText } from '../career/world.js';
+import { fullName, fullRecord } from '../career/world.js';
 import { exportCode, inspect } from '../transfer.js';
 import { esc, toast } from './dom.js';
 import { openSheet, refreshSheet } from './sheet.js';
@@ -66,7 +66,7 @@ export function openSaves() {
 }
 
 function confirmLoad(career) {
-  const col = (title, c) => `<div class="message"><span class="muted">${title}</span><br>${esc(fullName(c.me))}<br><span class="tabular">${recordText(c.me)}, age ${age(c)}</span><br><span class="muted">${dateText(c.week)}</span></div>`;
+  const col = (title, c) => `<div class="message"><span class="muted">${title}</span><br>${esc(fullName(c.me))}<br><span class="tabular">${fullRecord(c.me)}<br>Age ${age(c)}</span><br><span class="muted">${dateText(c.week)}</span></div>`;
   openSheet({
     title: 'Replace your career?',
     render: () => `<div class="two">${col('On this device', app.career)}${col('In the save', career)}</div>
