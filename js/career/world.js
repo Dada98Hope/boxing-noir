@@ -10,6 +10,11 @@ import { hash, iqOf, traitOf, weighted } from '../engine/people.js';
 
 export const ME = 'me';
 export const PROS = 120, AMATEURS = 40;
+/** The fewest from your own country: a few professionals for the national title, and enough amateurs for the club shows and championships at home. */
+export const HOME = { pro: 5, amateur: 14 };
+const SHARES = Object.values(NATIONS).reduce((s, n) => s + n.share, 0);
+/** How many professionals a country has when nobody helps. */
+export const fairShare = country => Math.max(HOME.pro, Math.round(PROS * NATIONS[country].share / SHARES));
 export const YEAR = 52;
 export const PAST_YEARS = [75, 110];
 // From the least to the greatest. There was one world title until the sanctioning bodies split it.
@@ -153,8 +158,8 @@ export function makeFighter(w, { pro, week, domestic, age, random }) {
 export function createWorld({ country, division = 'welter', random = Math.random, years = PAST_YEARS[0] + Math.floor(random() * (PAST_YEARS[1] - PAST_YEARS[0] + 1)) }) {
   const from = -years * YEAR;
   const w = { seq: 0, list: [], champs: { nat: null, cont: null, world: null }, news: [], ko: STOPPED[divisionOf(division).power], past: emptyPast(from) };
-  for (let i = 0; i < PROS; i++) w.list.push(makeFighter(w, { pro: true, week: from, random, age: 18 + Math.floor(random() * 13), domestic: i < 14 ? country : null }));
-  for (let i = 0; i < AMATEURS; i++) w.list.push(makeFighter(w, { pro: false, week: from, random, domestic: i < 14 ? country : null }));
+  for (let i = 0; i < PROS; i++) w.list.push(makeFighter(w, { pro: true, week: from, random, age: 18 + Math.floor(random() * 13), domestic: i < HOME.pro ? country : null }));
+  for (let i = 0; i < AMATEURS; i++) w.list.push(makeFighter(w, { pro: false, week: from, random, domestic: i < HOME.amateur ? country : null }));
   for (let week = from + 1; week <= 0; week++) worldWeek(w, { week, country, random });
   crownVacant(w, country, 0);
   return w;
@@ -292,7 +297,7 @@ function simFight(w, a, b, { week, random, titles = [] }) {
 
 function turnover(w, { week, country, busy, random }) {
   ranking(w).slice(0, 60).forEach((f, i) => { if (f.w > 2 && !(f.best <= i + 1)) f.best = i + 1; });
-  const count = pro => w.list.filter(f => f.pro === pro).length;
+  const count = pro => w.list.filter(f => f.pro === pro).length, home = pro => w.list.filter(f => f.pro === pro && f.country === country).length;
   for (const f of w.list.slice()) {
     if (busy.includes(f.id)) continue;
     const age = ageOf(f, week);
@@ -306,8 +311,9 @@ function turnover(w, { week, country, busy, random }) {
         leave(w, f, week);
       }
     } else if (age >= 19 && random() < 0.12) {
-      // Amateurs you met on the way up can be waiting for you as professionals. When the paid ranks are full, some go home.
-      if (count(true) < PROS) Object.assign(f, { pro: true, pts: Math.round(1000 + Math.max(0, f.pts - 1000) * 0.6), am: fullRecord(f), w: 0, l: 0, d: 0, ko: 0 });
+      // Amateurs you met on the way up can be waiting for you as professionals. When the paid ranks are full, some go home;
+      // so do most from your country, which has far more amateurs here than its share.
+      if (count(true) < PROS && (f.country !== country || home(true) < fairShare(country))) Object.assign(f, { pro: true, pts: Math.round(1000 + Math.max(0, f.pts - 1000) * 0.6), am: fullRecord(f), w: 0, l: 0, d: 0, ko: 0 });
       else if (age >= 22) leave(w, f, week);
     }
   }
@@ -319,8 +325,7 @@ function turnover(w, { week, country, busy, random }) {
     vacate(w, t, week);
     news(w, week, `${fullName(f)} gives up the ${titleWords([t])}.`);
   }
-  const home = pro => w.list.filter(f => f.pro === pro && f.country === country).length;
-  while (count(true) < PROS) w.list.push(makeFighter(w, { pro: true, week, random, age: 19 + Math.floor(random() * 4), domestic: home(true) < 14 ? country : null }));
-  while (count(false) < AMATEURS) w.list.push(makeFighter(w, { pro: false, week, random, age: 16, domestic: home(false) < 14 ? country : null }));
+  while (count(true) < PROS) w.list.push(makeFighter(w, { pro: true, week, random, age: 19 + Math.floor(random() * 4), domestic: home(true) < HOME.pro ? country : null }));
+  while (count(false) < AMATEURS) w.list.push(makeFighter(w, { pro: false, week, random, age: 16, domestic: home(false) < HOME.amateur ? country : null }));
   crownVacant(w, country, week, busy);
 }

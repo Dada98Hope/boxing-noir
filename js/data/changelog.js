@@ -2,6 +2,13 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '2.1.3', date: '2026-12-30', title: 'A wider world',
+    changes: [
+      'Your own country no longer fills the rankings: it now has about as many professionals as you’d expect, and never fewer than five, so there is still a national title to fight for.',
+      'The history of a new world has a fair mix of nations too. In a career you already have, the rankings change bit by bit as older fighters retire.'
+    ]
+  },
+  {
     version: '2.1.2', date: '2026-12-30', title: 'Travel light',
     changes: [
       'You now hold at most 16 attacks and 16 defences: 12 of each in your deck and up to 4 to spare. When you’re full, a new card replaces an old one.',

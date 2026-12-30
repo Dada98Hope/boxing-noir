@@ -117,6 +117,9 @@ function opponentNear(c, target, r, skip, by = c.week + Math.max(3, layoffOf(c))
   return f;
 }
 
+/** How far below a national or continental champion a challenger may be. Outgrow them all and you box ordinary fights, against better men. */
+const WORTHY = 200;
+
 /** Wins in a row it takes to be offered each belt. */
 export const SHOT_STREAK = { nat: 2, cont: 3, world: 3 };
 
@@ -152,10 +155,13 @@ export function refreshOffers(c, random = Math.random) {
     if (mine.length && shift > -90) {
       // Champions defend: against someone who has earned it.
       const title = mine.at(-1);
-      const pool = rated.filter(f => f !== c.me && !skip.has(f.id) && eligible(f, title, c.me.country) && !beltsOf(c, f.id).length && f.id !== c.history[0]?.foe);
-      foe = pick(pool.slice(...(shift > 100 ? [0, 4] : [3, 12])), r) || foe;
-      skip.add(foe.id);
-      titles = world.length ? world : [title]; // a world champion puts up all he has
+      const pool = rated.filter(f => f !== c.me && !skip.has(f.id) && eligible(f, title, c.me.country) && !beltsOf(c, f.id).length && f.id !== c.history[0]?.foe && (isWorld(title) || f.pts > c.me.pts - WORTHY));
+      const next = pick(pool.slice(...(shift > 100 ? [0, 4] : [3, 12])), r) || pick(pool, r); // a small country has few to choose from
+      if (next) { // with nobody left to defend against it's an ordinary fight
+        foe = next;
+        skip.add(foe.id);
+        titles = world.length ? world : [title]; // a world champion puts up all he has
+      }
     }
     const short = r() < 0.2 && layoffOf(c) < 3, rounds = titles.length ? (titles[0] === 'nat' ? 10 : 12) : roundsFor(Math.max(c.me.pts, foe.pts - 80));
     const weeks = Math.max((foe.free || 0) - c.week, layoffOf(c), short ? 1 + Math.floor(r() * 2) : Math.round(rounds / 2) + 1 + Math.floor(r() * 4));
