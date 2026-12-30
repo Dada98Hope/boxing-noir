@@ -2,6 +2,16 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '1.12.0', date: '2026-12-30', title: 'Gloves on',
+    changes: [
+      'A second way to fight: boxing. You both pick a move in secret, jab, power, body, block, slip or clinch, and they land at the same moment.',
+      'Big punches cost stamina. Run low and your punches go soft.',
+      'Read your man: watch what he’s about to do, beware of feints, and find the habit that gives him away. Film and your corner help.',
+      'With no health left you go down, and you may still beat the count.',
+      'Choose poker or boxing on fight night or in Settings. Your career stays the same, and you can switch before every fight.'
+    ]
+  },
+  {
     version: '1.11.0', date: '2026-12-30', title: 'New faces, new names',
     changes: [
       'Thousands of new first names and surnames across all 28 countries.',

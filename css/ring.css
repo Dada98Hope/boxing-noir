@@ -182,3 +182,39 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
   .arena .card, .hero-cards .card { --w: 42px; } .arena .foe-cards .card { --w: 34px; }
   .tray { left: 50%; right: auto; width: min(420px, 94%); translate: -50% 0; }
 }
+
+/* ---- a boxing fight instead of poker ---- */
+.gas { display: none; }
+.boxing .gas { display: block; position: relative; height: 5px; margin: -1px 0 5px; border-radius: 3px; background: #0A0B0E; overflow: hidden; box-shadow: 0 0 0 1px rgb(255 255 255 / .16); }
+.gas::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: 3px; background: #6FD0E8; transition: width .6s ease-out; }
+.gas.low::before { background: #F0A63C; }
+.boxing .hand, .boxing .foe-cards, .boxing .pot { display: none; }
+.boxing .centre { top: 50%; gap: calc(var(--u) * 3); }
+.boxing .feed { min-height: 46px; font-size: 16.5px; text-wrap: balance; }
+.clash { display: flex; gap: calc(var(--u) * 5); }
+.move { display: flex; flex-direction: column; align-items: center; justify-content: space-between; width: calc(var(--u) * 33); height: calc(var(--u) * 41); padding: 7px 4px; border-radius: 16px; border: 2px solid var(--side); background: color-mix(in srgb, var(--bg) 78%, transparent); color: var(--text-1); font-size: 13px; transition: opacity .2s; }
+.move.mine { --side: var(--you); } .move.his { --side: var(--foe); }
+.move span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.move b { font-size: 16px; }
+.move svg, .move .unknown { width: calc(var(--u) * 19); height: calc(var(--u) * 19); display: grid; place-items: center; }
+.move .unknown { font-size: calc(var(--u) * 12); opacity: .45; }
+.move.good { background: color-mix(in srgb, var(--side) 45%, var(--bg)); box-shadow: 0 0 22px color-mix(in srgb, var(--side) 55%, transparent); }
+.move.bad { opacity: .72; }
+.move.mine.shown { animation: throw-r calc(300ms * var(--anim-scale)) cubic-bezier(.2, .9, .3, 1.2) both; }
+.move.his.shown { animation: throw-l calc(300ms * var(--anim-scale)) cubic-bezier(.2, .9, .3, 1.2) both; }
+@keyframes throw-r { from { transform: translateX(-40px); } 60% { transform: translateX(7px); } }
+@keyframes throw-l { from { transform: translateX(40px); } 60% { transform: translateX(-7px); } }
+.moves { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dock .moves .btn { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 58px; padding: 0 4px; font-size: 15px; text-align: left; }
+.dock .moves .btn svg { flex: none; width: 28px; height: 28px; }
+.dock .moves .btn small { white-space: nowrap; font-size: 12px; }
+.dock .moves .btn small.gain { color: var(--good); opacity: 1; }
+.dock .moves .btn.idle { opacity: .5; }
+@media (orientation: landscape) and (max-height: 480px) {
+  .moves { grid-template-columns: repeat(6, 1fr); }
+  .dock .moves .btn { min-height: 48px; }
+  .boxing .centre { left: 150px; right: 27px; justify-content: center; }
+  .boxing .feed { position: static; max-width: 240px; white-space: normal; }
+  .move { width: 92px; height: 92px; padding: 4px; } .move svg, .move .unknown { width: 38px; height: 38px; font-size: 26px; }
+}
+.move.his svg { transform: scaleX(-1); }

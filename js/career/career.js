@@ -3,6 +3,9 @@
 import { divisionOf } from '../data/divisions.js';
 import { NATIONS } from '../data/nations.js';
 import { createBout } from '../engine/bout.js';
+import { createBoxing, punchOf } from '../engine/box.js';
+import { feints, habitPull } from '../engine/boxbot.js';
+import { ANSWER, CRAFT, MOVES, MOVE_NAMES, habitText } from '../data/ringcraft.js';
 import { ME, ORGS, TITLES, YEAR, ageOf, byId, createWorld, crown, eligible, expected, foundOrgs, fullName, idOf, isUndisputed, isWorld, logFight, news, openReign, orgsIn, ranking, titleWords, worldBelts, rested, roundsFor, sendHome, seqOf, traitFor, vacate, worldWeek } from './world.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -327,18 +330,19 @@ export function redCorner(c, random = Math.random) {
   return rated.indexOf(c.me) < rated.findIndex(f => f.id === c.fight.foe) ? 0 : 1;
 }
 
-/** Ring walk: turn both camps into a bout. */
-export function openBout(c, random = Math.random) {
+/** Ring walk: turn both camps into a bout. `style` is how it's fought: 'poker' or 'box'. */
+export function openBout(c, random = Math.random, style = 'poker') {
   const f = foeOf(c), mine = condition(c), his = foeCondition(f, c.fight.short || (c.fight.weeks <= 1 && !c.fight.cup));
   const trait = traitFor(f);
   // Better opponents have watched your fights before the first bell.
   const studied = Math.round((c.met[f.id] || 0) + (c.pro ? his.level * trait.iq * 45 : 0));
-  c.bout = createBout({
+  const box = style === 'box';
+  c.bout = (box ? createBoxing : createBout)({
     fighters: [
       { name: c.me.last, isHero: true, health: mine.health, corner: mine.corner },
       { name: f.last, ref: f.id, trait, health: his.health, corner: his.corner, met: studied }
     ],
-    rounds: c.fight.rounds, power: divisionOf(c.division).power, amateur: !c.pro, history: { ...c.tend }, random
+    rounds: c.fight.rounds, power: divisionOf(c.division).power, amateur: !c.pro, history: { ...(box ? c.moves : c.tend) }, scouted: c.scouted[f.id] || 0, random
   });
   c.bout.red = redCorner(c, random);
   return c.bout;
@@ -396,7 +400,10 @@ export function closeBout(c, random = Math.random) {
   if (out.lost.some(isWorld)) for (const t of ['nat', 'cont']) if (c.world.champs[t] === f.id) vacate(c.world, t, c.week); // he has moved up
 
   c.history.unshift({ week: c.week, foe: f.id, name: fullName(f), country: f.country, result, method: o.method, round: o.round, rounds: t.rounds, totals: o.totals, event: fight.event, purse: fight.purse, pro: c.pro, titles: fight.titles });
-  for (const k of Object.keys(c.tend)) c.tend[k] += t.read[k];
+  if (t.style === 'box') {
+    c.moves ||= {};
+    for (const [m, n] of Object.entries(t.players[0].did)) c.moves[m] = (c.moves[m] || 0) + n;
+  } else for (const k of Object.keys(c.tend)) c.tend[k] += t.read[k];
   c.met[f.id] = (c.met[f.id] || 0) + t.handNum;
   c.fatigue = clamp(c.fatigue + 12 + t.round * 3, 0, 100);
   c.sharp = clamp(c.sharp - 4, 0, 100);
@@ -431,13 +438,29 @@ export function closeBout(c, random = Math.random) {
 const share = v => `${Math.round(v * 100)}%`;
 const TILT = { spew: 'throws wild when hurt', call: 'won’t back off when hurt', scared: 'goes into his shell when hurt' };
 
-/** What the film shows, one entry per level already watched. */
-export function scoutReport(f, level) {
+/** What the film shows, one entry per level already watched. It depends on how you'll fight him. */
+export function scoutReport(f, level, style = 'poker') {
   const tr = traitFor(f), out = [];
+  if (style === 'box') return boxReport(tr, level);
   if (level >= 1) out.push({ title: tr.name, text: tr.desc });
   if (level >= 2) out.push({ title: 'Temper', text: `${tr.temper[0].toUpperCase()}${tr.temper.slice(1)}, and ${TILT[tr.onTilt]}. ${tr.tiltSens > 1 ? 'Easy to rattle.' : tr.tiltSens < 0.35 ? 'Almost impossible to rattle.' : 'Takes a few good shots to rattle.'}` });
   if (level >= 3) out.push({ title: 'Numbers', stats: [['Tight', share(tr.tight)], ['Aggressive', share(tr.agg)], ['Bluffs', share(tr.bluff)], ['Calls', share(tr.call)], ['Traps', share(tr.slow)], ['Ring IQ', share(tr.iq)]] });
   if (level >= 4) out.push({ title: 'How to beat him', text: gamePlan(tr).join(' ') });
+  return out;
+}
+
+function boxReport(tr, level) {
+  const x = CRAFT[tr.id], out = [], sum = x.mix.reduce((a, b) => a + b, 0), fav = MOVES[x.mix.indexOf(Math.max(...x.mix))];
+  if (level >= 1) out.push({ title: x.name, text: x.desc });
+  if (level >= 2) out.push({ title: 'Temper', text: `${tr.temper[0].toUpperCase()}${tr.temper.slice(1)}, and ${TILT[tr.onTilt]}. ${tr.tiltSens > 1 ? 'Easy to rattle.' : tr.tiltSens < 0.35 ? 'Almost impossible to rattle.' : 'Takes a few good shots to rattle.'}` });
+  if (level >= 3) out.push({ title: 'What he likes to do', stats: MOVES.map((m, i) => [MOVE_NAMES[m], share(x.mix[i] / sum)]) });
+  if (level >= 4) out.push({ title: 'How to beat him', text: [
+    `${habitText(x.habit)} ${ANSWER[x.habit[1]]}.`,
+    habitPull(tr) > 0.4 ? 'He can’t help himself.' : habitPull(tr) < 0.3 ? 'He’s clever enough to break the habit, so don’t count on it.' : '',
+    feints(tr) > 0.3 ? 'He feints a lot. Don’t trust what he shows you.' : feints(tr) < 0.2 ? 'He rarely feints: what you see is what you get.' : '',
+    punchOf(tr) > 1.12 ? 'He hits harder than most.' : '',
+    fav !== x.habit[1] ? `Mostly he likes to ${{ jab: 'jab', power: 'swing big', body: 'work the body', block: 'cover up', slip: 'slip and counter', clinch: 'hold' }[fav]}. ${ANSWER[fav]}.` : ''
+  ].filter(Boolean).slice(0, 4).join(' ') });
   return out;
 }
 
