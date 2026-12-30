@@ -2,6 +2,16 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '1.5.0', date: '2026-12-30', title: 'Only pain',
+    changes: [
+      'Health only goes down in a fight. Win a hand and the other man is hurt, but you don’t get healthier.',
+      'One hand can cost 50 health at most, so an all-in at full health is a knockdown, not the end.',
+      'Corners give back 8 to 20 health instead of 5 to 15, a little more in long fights, and never above what you started with.',
+      'Backing off costs a bit more: 5, then 10, then 15 on the ropes, and your corner gives you less back after a round of folding.',
+      'Fewer knockouts, above all in short fights. More of them go to the scorecards.'
+    ]
+  },
+  {
     version: '1.4.3', date: '2026-12-30', title: 'Earn the red corner',
     changes: ['The champion boxes out of the red corner and the challenger out of the blue one. With no champion in the ring, red goes to the higher-ranked fighter. Amateurs draw for it.']
   },

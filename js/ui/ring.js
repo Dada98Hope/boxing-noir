@@ -5,7 +5,7 @@ import { closeBout, foeOf, scoutReport } from '../career/career.js';
 import { TITLES, fullName } from '../career/world.js';
 import { LINES } from '../data/lines.js';
 import { decide, thinkTime } from '../engine/bot.js';
-import { act, corner, dealStreet, legal, retire, ropes, roundNet, settle, startHand, totals } from '../engine/bout.js';
+import { act, allInWord, corner, dealStreet, health, legal, LIMIT, retire, ropes, roundNet, settle, startHand, totals } from '../engine/bout.js';
 import { RANK_PLURAL, RANK_STR, bestHand, equities, handRank } from '../engine/cards.js';
 import { cardBack, cardFace } from './cardView.js';
 import { belt, $, ICON, brief, chipCard, esc, faceOf, plural, setHTML, signed, toast } from './dom.js';
@@ -29,6 +29,7 @@ const sideOf = seat => (seat === (t.red ?? 0) ? 'red' : 'blue'); // your corner 
 const hero = () => t.players[0];
 const him = () => t.players[1];
 const pick = a => a[Math.floor(Math.random() * a.length)];
+const ahead = net => (net > 0 ? `${net} up` : net < 0 ? `${-net} down` : 'level');
 const still = () => document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* --------------------------------------------------------------- lifecycle */
@@ -40,7 +41,7 @@ export function bindRing() {
   $('btn-score').onclick = openScore;
   $('btn-sound').onclick = () => { app.set({ sound: !app.cfg.sound }); sfx.crowd(true); drawChrome(); };
   $('dock').onclick = e => { const b = e.target.closest('[data-do]'); if (b) DOCK[b.dataset.do]?.(); };
-  $('raise-presets').innerHTML = [['min', 'Min'], [0.33, '⅓'], [0.5, '½'], [0.75, '¾'], [1, 'Pot'], ['max', 'All-in']].map(([v, n]) => `<button class="btn" data-v="${v}">${n}</button>`).join('');
+  $('raise-presets').innerHTML = [['min', 'Min'], [0.33, '⅓'], [0.5, '½'], [0.75, '¾'], [1, 'Pot'], ['max', 'Max']].map(([v, n]) => `<button class="btn" data-v="${v}">${n}</button>`).join('');
   $('raise-presets').onclick = e => { const b = e.target.closest('[data-v]'); if (b) preset(b.dataset.v); };
   $('raise-slider').oninput = e => setRaise(fromSlider(e.target.value));
   $('raise-minus').onclick = () => setRaise(raiseTo - 1);
@@ -127,7 +128,7 @@ async function loop() {
         odds();
         draw();
         sfx.allin();
-        feed('All in');
+        feed(t.players.some(p => p.allIn && !p.aside) ? 'All in' : 'They stand and trade');
         if (!await wait(1300, id)) return;
       } else {
         draw();
@@ -381,19 +382,19 @@ function heroMeta() {
 }
 
 function drawFighter(el, p, f) {
-  const turn = t.phase === 'act' && t.turn === p.id, net = roundNet(t, p.id), low = p.stack + p.bet <= 30;
+  const turn = t.phase === 'act' && t.turn === p.id, net = roundNet(t, p.id), hp = health(p), low = hp + p.bet <= 30;
   el.classList.toggle('turn', turn);
-  setHTML(el.querySelector('.face'), faceOf(f, c().week, { side: sideOf(p.id), health: p.stack + (t.phase === 'idle' || t.phase === 'corner' ? 0 : p.totalBet) }));
+  setHTML(el.querySelector('.face'), faceOf(f, c().week, { side: sideOf(p.id), health: hp + (t.phase === 'idle' || t.phase === 'corner' ? 0 : p.totalBet) }));
   el.querySelector('.who-name').textContent = p.id ? f.last : 'You';
-  const hp = el.querySelector('.health');
-  hp.textContent = p.stack;
-  hp.classList.toggle('low', low);
+  const num = el.querySelector('.health');
+  num.textContent = hp;
+  num.classList.toggle('low', low);
   // Up to 100 fills the bar; anything above shows as gold on top.
-  const w = `${Math.min(100, p.stack)}%`;
+  const w = `${Math.min(100, hp)}%`;
   for (const k of ['.lag', '.now']) el.querySelector(k).style.setProperty('--w', w);
-  el.querySelector('.extra').style.setProperty('--w', `${Math.max(0, Math.min(100, p.stack - 100))}%`);
+  el.querySelector('.extra').style.setProperty('--w', `${Math.max(0, Math.min(100, hp - 100))}%`);
   const last = p.last && t.phase !== 'idle' ? `<span class="badge ${p.last.type}">${p.last.verb}${p.last.amount ? ` ${p.last.amount}` : ''}</span>` : '';
-  setHTML(el.querySelector('.who-foot'), `${t.dealer === p.id && p.hole.length ? '<span class="btn-puck" title="Button">D</span>' : ''}${!p.id && ui.clock ? `<span class="clock tabular ${ui.clock <= 5 ? 'late' : ''}" aria-label="${ui.clock} seconds left">${ui.clock}</span>` : ''}${turn && ui.thinking ? '<span class="thinking" aria-label="Thinking"><i></i><i></i><i></i></span>' : last}${p.id && ui.eq ? `<span class="equity tabular">${ui.eq[1]}%</span>` : ''}${net ? `<span class="tagline tabular ${net > 0 ? 'up' : 'down'}">${signed(net)} this round</span>` : ''}`);
+  setHTML(el.querySelector('.who-foot'), `${t.dealer === p.id && p.hole.length ? '<span class="btn-puck" title="Button">D</span>' : ''}${!p.id && ui.clock ? `<span class="clock tabular ${ui.clock <= 5 ? 'late' : ''}" aria-label="${ui.clock} seconds left">${ui.clock}</span>` : ''}${turn && ui.thinking ? '<span class="thinking" aria-label="Thinking"><i></i><i></i><i></i></span>' : last}${p.id && ui.eq ? `<span class="equity tabular">${ui.eq[1]}%</span>` : ''}${net ? `<span class="tagline tabular ${net > 0 ? 'up' : 'down'}">${ahead(net)} this round</span>` : ''}`);
 }
 
 function drawDock() {
@@ -403,8 +404,8 @@ function drawDock() {
   if (t.phase === 'act' && t.turn === 0 && answer) {
     const { toCall, callAmount, canRaise, maxTo } = legal(t, 0), sizing = !$('raise-tray').hidden, open = t.currentBet === 0;
     const extra = toCall ? ropes(t, 0) : 0;
-    html = btn('fold', extra ? two('Fold', `−${extra} extra`) : 'Fold', '', toCall ? '' : 'disabled') + btn('call', toCall ? two(callAmount >= h.stack ? 'All-in' : 'Call', callAmount) : 'Check')
-      + (canRaise ? btn('raise', sizing ? two(raiseTo >= maxTo ? 'All-in' : open ? 'Bet' : 'Raise to', raiseTo) : open ? 'Bet' : 'Raise', 'primary raise') : '');
+    html = btn('fold', extra ? two('Fold', `−${extra} extra`) : 'Fold', '', toCall ? '' : 'disabled') + btn('call', toCall ? two(callAmount >= h.stack ? allInWord(h) : 'Call', callAmount) : 'Check')
+      + (canRaise ? btn('raise', sizing ? two(raiseTo >= maxTo ? allInWord(h) : open ? 'Bet' : 'Raise to', raiseTo) : open ? 'Bet' : 'Raise', 'primary raise') : '');
   } else if (t.phase !== 'idle' && !h.folded && !h.allIn && !t.runout && t.phase !== 'showdown' && t.phase !== 'corner') {
     html = btn('armFold', 'Check or fold', 'pre', `aria-pressed="${armed === 'fold'}"`) + btn('armCall', 'Call any', 'pre', `aria-pressed="${armed === 'call'}"`) + btn('skip', ICON.skip, 'fit', 'aria-label="Skip ahead"');
   } else html = btn('skip', ui.hold ? 'Next hand' : `${ICON.skip} Continue`, ui.hold ? 'primary' : '');
@@ -522,7 +523,7 @@ function say(lines, delay = 0) {
 
 const scorecard = () => {
   const [a, b] = totals(t);
-  return `<div class="scroll-x"><table class="cards-table"><tr><th>Round</th><th>You</th><th>${esc(foe.last)}</th><th>Health taken</th></tr>${t.cards.map(([x, y], i) => `<tr><td>${i + 1}</td><td class="${x >= y ? 'won' : 'lost'}">${x}</td><td class="${y >= x ? 'won' : 'lost'}">${y}</td><td>${signed(t.nets[i])}</td></tr>`).join('')}<tr><td>Total</td><td>${a}</td><td>${b}</td><td></td></tr></table></div>`;
+  return `<div class="scroll-x"><table class="cards-table"><tr><th>Round</th><th>You</th><th>${esc(foe.last)}</th><th>Damage</th></tr>${t.cards.map(([x, y], i) => `<tr><td>${i + 1}</td><td class="${x >= y ? 'won' : 'lost'}">${x}</td><td class="${y >= x ? 'won' : 'lost'}">${y}</td><td>${signed(t.nets[i])}</td></tr>`).join('')}<tr><td>Total</td><td>${a}</td><td>${b}</td><td></td></tr></table></div>`;
 };
 
 /** What a good trainer would have noticed. */
@@ -531,8 +532,9 @@ function advice() {
   if (left === 1 && a - b <= -2) out.push('You’re behind. Points won’t save you now: go and knock him out.');
   else if (left === 1 && a - b >= 2) out.push('It’s yours if you stay on your feet. No heroics.');
   else if (left === 1) out.push('It comes down to this round. Take it.');
-  else if (hero().stack <= 45) out.push('You’re hurt. Pick your spots and make him miss.');
-  else if (p.stack <= 45) out.push('He’s hurt! Put him under pressure.');
+  else if (hero().stack <= LIMIT) out.push('You’re hurt, and one big hand can finish you. Pick your spots.');
+  else if (p.stack <= LIMIT) out.push('He’s hurt! One big hand can finish him.');
+  if (t.lost?.[0]) out.push('You’re backing off too much. I can’t patch you up if you won’t fight.');
   if (p.faced >= 5 && p.gaveUp / p.faced > 0.5) out.push(`He backs off: he’s folded to ${p.gaveUp} of your ${p.faced} bets after the flop. Keep them coming.`);
   else if (p.faced >= 5 && p.gaveUp / p.faced < 0.25) out.push('He won’t go away when you bet. Save it for the real hands.');
   else if (p.hands >= 6 && p.vpip / p.hands < 0.4) out.push('He’s waiting for big hands. Steal the small ones.');
@@ -550,6 +552,7 @@ function openCorner() {
   openSheet({
     title: `Round ${i + 1}: ${x > y ? 'yours' : x < y ? 'his' : 'even'}, ${x}–${y}`, locked: true,
     render: () => `<div class="duel">${col(c().me, hero())}${col(foe, him())}</div>
+      ${(t.lost || []).map((n, seat) => (n ? `<p class="hint" style="text-align:center">Backing off cost ${seat ? esc(foe.last) : 'you'} ${n} in the corner.</p>` : '')).join('')}
       <div class="message">${esc(advice())}</div>
       ${scorecard()}
       <button class="btn primary pinned" data-do="go">Seconds out: round ${t.round}</button>`,
@@ -590,7 +593,7 @@ async function finish(id) {
 }
 
 function openScore() {
-  openSheet({ title: 'Scorecard', render: () => `${t.cards.length ? scorecard() : '<p class="muted">Nothing on the cards until the first bell.</p>'}<p class="hint">This round so far: ${signed(roundNet(t, 0))}. Knockdowns: you ${t.knockdowns[0]}, ${esc(foe.last)} ${t.knockdowns[1]}.</p>` });
+  openSheet({ title: 'Scorecard', render: () => `${t.cards.length ? scorecard() : '<p class="muted">Nothing on the cards until the first bell.</p>'}<p class="hint">This round so far: ${ahead(roundNet(t, 0))}. Knockdowns: you ${t.knockdowns[0]}, ${esc(foe.last)} ${t.knockdowns[1]}.</p>` });
 }
 
 function openFoe() {

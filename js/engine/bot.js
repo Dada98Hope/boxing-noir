@@ -8,7 +8,7 @@
 // this hand. Weak players skip most of the reasoning and make the mistakes people make.
 
 import { fullDeck, score } from './cards.js';
-import { fightSense, inHand, legal, ropes } from './bout.js';
+import { fightSense, health, inHand, legal, ropes } from './bout.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, x) => a + (b - a) * x;
@@ -219,7 +219,7 @@ function mindset(t, bot, random, sense) {
   const tilt = clamp((bot.tilt - 35) / 65, 0, 1);
   const steaming = tilt > 0 && tr.onTilt;
   const bored = clamp((bot.foldRow || 0) / 14 - tr.patience * 0.7, 0, 0.6);
-  const ahead = clamp((bot.stack - bot.startStack) / Math.max(1, bot.startStack), -1, 1.5);
+  const ahead = clamp((health(bot) + bot.totalBet - health(t.players[1 - bot.id]) - t.players[1 - bot.id].totalBet) / Math.max(1, bot.startStack), -1, 1.5); // the less hurt of the two
   const m = {
     loose: bored * 0.7 + Math.max(0, ahead) * 0.12, // bored, or playing with house money
     agg: tr.agg, bluff: tr.bluff, call: tr.call, hope: 0
@@ -332,7 +332,7 @@ function preflop(ctx) {
     // Good players come in raising or not at all; the rest often just call.
     let raisers = width * clamp(lerp(0.28 + mind.agg * 0.72, 0.95, pro * 0.75), 0.15, 0.97);
     // With more chips than everyone still to act, the others' fear is your chance.
-    if (press) raisers *= foes.every(p => p.stack < bot.stack) ? 1 + press * 0.15 : 1 - press * 0.3;
+    if (press) raisers *= foes.every(p => health(p) < health(bot)) ? 1 + press * 0.15 : 1 - press * 0.3;
     // Attack blinds they think will give up.
     if (behind <= 2 && foes.some(p => p.isHero && p.actedTo === null)) raisers *= 1 + read.steal;
     if (limpers) raisers *= 0.75;
