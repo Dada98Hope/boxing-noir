@@ -2,6 +2,14 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '2.1.1', date: '2026-12-30', title: 'Heavy legs',
+    changes: [
+      'In card fights every break gives back a little less stamina than the one before, so the last rounds of a long fight really hurt.',
+      'Roadwork slows that down, for you and for your opponents. It counts most before a long fight.',
+      'Amateurs get less stamina back between rounds, so it matters over three rounds too.'
+    ]
+  },
+  {
     version: '2.1.0', date: '2026-12-30', title: 'Hold your cards',
     changes: [
       'A second way to fight: with cards. Switch between it and the secret moves in the gym or in Settings, as often as you like.',

@@ -157,14 +157,14 @@ export function mood(t, damage, down) {
   });
 }
 
-/** The minute between rounds: some health and your breath back. */
-export function boxCorner(t, random = Math.random) {
+/** The minute between rounds: some health and your breath back. `breath(p)` says how much of it. */
+export function boxCorner(t, random = Math.random, breath = p => 28 + p.corner * 2) {
   t.lastRound = { downs: [...t.downs], punches: t.players.map(p => [p.landed || 0, p.thrown || 0]) };
   for (const p of t.players) p.thrown = p.landed = 0;
   corner(t, random);
   t.breath = t.players.map(p => {
     const was = p.gas;
-    p.gas = Math.min(FULL_GAS, p.gas + 28 + Math.round(random() * 8) + p.corner * 2);
+    p.gas = Math.min(FULL_GAS, p.gas + Math.round(breath(p) + random() * 8));
     p.held = 0;
     p.move = p.prev = null;
     return p.gas - was;

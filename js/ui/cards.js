@@ -153,6 +153,7 @@ export const cardGuide = () => `<div class="list">
   <div><b>Every card costs stamina,</b> the number in its corner. Under ${TIRED} all your cards are worth ${TIRED_COST} less. Holding, or a breather, gives some back.</div>
 </div>`;
 export const cardRules = () => `<div>${cardGuide()}</div>
+  <div><b>Every break gives back a little less stamina</b> than the one before, so the late rounds of a long fight hurt. Roadwork slows that down. Amateurs get less back from the start.</div>
   <div><b>Your deck is made in camp.</b> You know the basic cards from the start, and every week of sparring teaches you one of three new ones. Until you change it, your coach picks the deck.</div>
   <div><b>Film shows his cards,</b> ${FILM_CARDS} of ${DECK * 2} each time, and you also learn every card he plays. Tap him during the fight to see what he still has this round.</div>
   <div><b>Whoever does more damage wins the round</b> 10–9. Each knockdown costs another point if you lose the round.</div>

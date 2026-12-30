@@ -20,7 +20,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /** How easily a punch drops a man: heavier men more. Measured so that knockouts come as often as in real boxing (STOPPED in bout.js). */
 export const forceFor = (power, amateur, rounds = 8) =>
-  (amateur ? 0.85 : { light: 1.05, middle: 1.25, heavy: 1.7 }[power] * (rounds <= 4 ? 2.2 : rounds <= 6 ? 1.45 : rounds <= 8 ? 1.2 : rounds <= 10 ? 0.95 : 0.82));
+  (amateur ? 0.85 : { light: 1.05, middle: 1.25, heavy: 1.7 }[power] * (rounds <= 4 ? 2.1 : rounds <= 6 ? 1.45 : rounds <= 8 ? 1.12 : rounds <= 10 ? 0.95 : 0.82));
 
 function shuffled(list, random) {
   const a = [...list];
@@ -33,7 +33,7 @@ function deal(t, random) { for (const p of t.players) p.pile = { atk: shuffled(p
 export function createCards(o, random = Math.random) {
   const t = createBout({ ...o, hands: TURNS });
   Object.assign(t, { style: 'cards', force: 1, chin: forceFor(t.power, t.amateur, t.rounds), scouted: o.scouted || 0, opens: random() < 0.5 ? 0 : 1, read: null });
-  t.players.forEach((p, i) => Object.assign(p, { deck: { atk: [...o.fighters[i].deck.atk], def: [...o.fighters[i].deck.def] }, hand: [], pick: null, plus: 0, shown: [], gas: FULL_GAS, punch: punchOf(p.trait), did: {}, thrown: 0, landed: 0, habit: [0, 0], tells: 0, feints: 0, held: 0 }));
+  t.players.forEach((p, i) => Object.assign(p, { deck: { atk: [...o.fighters[i].deck.atk], def: [...o.fighters[i].deck.def] }, wind: o.fighters[i].wind ?? 3, hand: [], pick: null, plus: 0, shown: [], gas: FULL_GAS, punch: punchOf(p.trait), did: {}, thrown: 0, landed: 0, habit: [0, 0], tells: 0, feints: 0, held: 0 }));
   deal(t, random);
   return t;
 }
@@ -128,9 +128,15 @@ export function playTurn(t, mine, brains, random = Math.random) {
   return conclude(t, down, ko);
 }
 
+/**
+ * How much breath a break gives back, before luck. Each gives a little less than the one before, and
+ * amateurs get less from the start. `wind` is what roadwork is for: 0 for none, 5 for all there is.
+ */
+export const breathFor = (wind, gap, amateur) => Math.max(4, (amateur ? 6 : 28) + wind * 2 - (gap - 1) * (3 - wind * 0.3));
+
 /** The minute between rounds. Both decks are shuffled again. */
 export function cardCorner(t, random = Math.random) {
-  const rest = boxCorner(t, random);
+  const rest = boxCorner(t, random, p => breathFor(p.wind ?? 3, t.round - 1, t.amateur)); // the round has already gone up by one
   for (const p of t.players) Object.assign(p, { plus: 0, off: 0, hand: [], pick: null });
   deal(t, random);
   return rest;

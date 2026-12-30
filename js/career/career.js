@@ -3,6 +3,7 @@
 import { divisionOf } from '../data/divisions.js';
 import { NATIONS } from '../data/nations.js';
 import { createBoxing, punchOf } from '../engine/box.js';
+import { windOf } from '../engine/deck.js';
 import { createCards } from '../engine/cardfight.js';
 import { feints, habitPull } from '../engine/boxbot.js';
 import { ANSWER, CRAFT, MOVES, MOVE_NAMES, habitText, planText } from '../data/ringcraft.js';
@@ -33,7 +34,7 @@ export const STAFF = {
 };
 
 export const TRAINING = {
-  road: { name: 'Roadwork', gain: 'Stamina', why: 'Stamina decides how much health you get back between rounds.' },
+  road: { name: 'Roadwork', gain: 'Stamina', why: 'Stamina decides how much health and breath you get back between rounds. With cards it also keeps you fresh late in a long fight.' },
   spar: { name: 'Sparring', gain: 'Sharpness', why: 'Sharpness decides how much health you start the fight with.' },
   film: { name: 'Study film', gain: 'Scouting', why: 'Learn how your opponent boxes: style, temper, favourite moves, then how to beat him.' },
   rest: { name: 'Rest', gain: 'Fatigue', why: 'Walk in tired and you start with less health.' },
@@ -336,8 +337,8 @@ export function openBout(c, random = Math.random, style = 'box') {
   const cards = style === 'cards';
   c.bout = (cards ? createCards : createBoxing)({
     fighters: [
-      { name: c.me.last, isHero: true, health: mine.health, corner: mine.corner, deck: cards && myDeck(c, f) },
-      { name: f.last, deck: cards && foeDeck(c, f), ref: f.id, trait, health: his.health, corner: his.corner, met: studied }
+      { name: c.me.last, isHero: true, health: mine.health, corner: mine.corner, wind: mine.stamina, deck: cards && myDeck(c, f) },
+      { name: f.last, deck: cards && foeDeck(c, f), ref: f.id, trait, health: his.health, corner: his.corner, wind: windOf(his.level), met: studied }
     ],
     rounds: c.fight.rounds, power: divisionOf(c.division).power, amateur: !c.pro, history: { ...c.moves }, scouted: c.scouted[f.id] || 0
   });
