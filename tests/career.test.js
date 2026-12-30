@@ -155,3 +155,26 @@ test('a week that changes nothing about you still counts', () => {
     assert.equal(c.week, week + 1);
   }
 });
+
+test('an opponent has had his rest by fight night, and rests after it', () => {
+  const c = make();
+  for (let i = 0; i < 400 && !c.retired; i++) {
+    c.money = 1000;
+    c.banned = 0;
+    if (canTurnPro(c)) turnPro(c);
+    assert.ok(c.offers.length);
+    for (const o of c.offers) assert.ok(!(byId(c.world, o.foe).free > c.week + o.weeks) && o.weeks > 0);
+    if (i % 4 === 0) {
+      const { foe, weeks } = c.offers[0];
+      sign(c, c.offers[0]);
+      for (let k = 0; k < weeks; k++) spendWeek(c, 'rest');
+      assert.ok(isFightWeek(c));
+      openBout(c);
+      c.bout.outcome = { winner: 0, method: 'KO', round: 1, hand: 1, totals: [10, 9] };
+      const night = c.week;
+      closeBout(c);
+      const f = byId(c.world, foe);
+      if (f) assert.ok(f.free > night + 1);
+    } else spendWeek(c, 'rest');
+  }
+});

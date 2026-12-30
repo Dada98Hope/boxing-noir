@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { closeBout, createCareer, isFightWeek, openBout, sign, spendWeek, turnPro, upgrade, yearOf } from '../public/js/career/career.js';
 import { FORMULA, boutsOf, countryTable, everyone, goatPoints, goats, ledger, lineage, personOf, recordBook, statsOf, yearbook } from '../public/js/career/legacy.js';
-import { ME, YEAR, fullName, ranking } from '../public/js/career/world.js';
+import { ME, YEAR, createWorld, fullName, ranking } from '../public/js/career/world.js';
 import { NATIONS } from '../public/js/data/nations.js';
 import { FEATURES, face, lookOf } from '../public/js/ui/face.js';
 
@@ -129,4 +129,15 @@ test('every choice of every feature draws a face, old saves included', () => {
     assert.ok(!/undefined|NaN/.test(svg), `${x.name} ${i}`);
   }
   for (let i = 0; i < 300; i++) assert.ok(!/undefined|NaN/.test(face(lookOf(`f${i}`, Object.keys(NATIONS)[i % 28], 17 + i % 25))));
+});
+
+test('nobody boxes twice within a month, and nobody boxes every week', () => {
+  const w = createWorld({ country: 'CZ', years: 75 }), last = {}, year = {}, { fights } = w.past;
+  for (let i = 0; i < fights.length; i += 4) for (const id of [fights[i + 1], fights[i + 2]]) {
+    if (id in last) assert.ok(fights[i] - last[id] >= 4, `${fights[i] - last[id]} weeks`);
+    last[id] = fights[i];
+    const key = `${id} ${Math.floor(fights[i] / 52)}`;
+    assert.ok((year[key] = (year[key] || 0) + 1) <= 13);
+  }
+  assert.ok(fights.length / 4 / 75 > 200, 'there is still plenty of boxing');
 });
