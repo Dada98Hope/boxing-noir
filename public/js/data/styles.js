@@ -1,4 +1,4 @@
-// Playing styles and temperaments, taken unchanged from Poker Noir.
+// Playing styles and temperaments. The first thirty styles and ten temperaments come from Poker Noir.
 // Numbers run from 0 to 1 or so; iq is how well someone reads and adapts to people.
 // A quirk is a habit of its own, handled in engine/bot.js.
 export const PERSONALITIES = [
@@ -31,12 +31,45 @@ export const PERSONALITIES = [
   { id: 'scared', name: 'Scared Money', quirk: 'scared', desc: 'Plays like the rent is on the table. Small bets, and big ones scare them away.', tight: 0.54, agg: 0.34, bluff: 0.06, call: 0.36, slow: 0.10, size: 0.42, tempo: 1.28, tiltSens: 0.8, iq: 0.34 },
   { id: 'checkraise', name: 'Check-Raiser', quirk: 'checkraise', desc: 'Checks good hands and draws, lets you bet, then raises.', tight: 0.48, agg: 0.68, bluff: 0.24, call: 0.44, slow: 0.35, size: 0.80, tempo: 1.12, tiltSens: 0.4, iq: 0.82 },
   { id: 'bomber', name: 'River Bomber', quirk: 'river', desc: 'Quiet on the flop and turn, then fires a huge bet on the river. Not always with a hand.', tight: 0.42, agg: 0.60, bluff: 0.28, call: 0.54, slow: 0.40, size: 0.85, tempo: 1.15, tiltSens: 0.6, iq: 0.52 },
-  { id: 'front', name: 'Front-Runner', quirk: 'front', desc: 'Fearless while winning. Goes quiet and careful as soon as they fall behind.', tight: 0.44, agg: 0.64, bluff: 0.22, call: 0.46, slow: 0.15, size: 0.74, tempo: 0.92, tiltSens: 0.8, iq: 0.42 }
+  { id: 'front', name: 'Front-Runner', quirk: 'front', desc: 'Fearless while winning. Goes quiet and careful as soon as they fall behind.', tight: 0.44, agg: 0.64, bluff: 0.22, call: 0.46, slow: 0.15, size: 0.74, tempo: 0.92, tiltSens: 0.8, iq: 0.42 },
+
+  // Thirty more, made for the ring.
+  { id: 'finisher', name: 'The Closer', desc: 'Waits quietly, and goes for the throat as soon as you’re short of chips.', tight: 0.50, agg: 0.72, bluff: 0.22, call: 0.40, slow: 0.20, size: 0.90, tempo: 1.00, tiltSens: 0.4, iq: 0.74 },
+  { id: 'oldfox', name: 'The Old Pro', desc: 'Has seen every hand twice. Gives up little and never hurries.', tight: 0.58, agg: 0.50, bluff: 0.16, call: 0.38, slow: 0.35, size: 0.58, tempo: 1.30, tiltSens: 0.2, iq: 0.90 },
+  { id: 'engine', name: 'The Grinder', desc: 'Small pots, all night long, until you run out of patience.', tight: 0.48, agg: 0.56, bluff: 0.14, call: 0.50, slow: 0.15, size: 0.48, tempo: 0.95, tiltSens: 0.2, iq: 0.72 },
+  { id: 'sprinter', name: 'Early Bird', desc: 'Throws his chips around from the first hand and hopes it’s over soon.', tight: 0.32, agg: 0.84, bluff: 0.32, call: 0.42, slow: 0.08, size: 0.98, tempo: 0.80, tiltSens: 0.8, iq: 0.30 },
+  { id: 'spoiler', name: 'The Spoiler', desc: 'Makes every pot small, slow and ugly.', tight: 0.52, agg: 0.32, bluff: 0.10, call: 0.56, slow: 0.25, size: 0.38, tempo: 1.35, tiltSens: 0.3, iq: 0.64 },
+  { id: 'peekaboo', name: 'The Peeker', desc: 'Hides what he has until the last moment, then hits hard.', tight: 0.46, agg: 0.74, bluff: 0.20, call: 0.42, slow: 0.42, size: 0.88, tempo: 0.92, tiltSens: 0.5, iq: 0.70 },
+  { id: 'roller', name: 'The Dodger', desc: 'Slides out of trouble and makes you pay for the next bet.', tight: 0.52, agg: 0.62, bluff: 0.20, call: 0.46, slow: 0.40, size: 0.70, tempo: 1.10, tiltSens: 0.3, iq: 0.92 },
+  { id: 'dancer', name: 'The Dancer', desc: 'In and out of pots with little bets. Hard to pin down.', tight: 0.42, agg: 0.60, bluff: 0.28, call: 0.38, slow: 0.15, size: 0.40, tempo: 0.75, tiltSens: 0.4, iq: 0.82 },
+  { id: 'wall', name: 'Brick Wall', desc: 'Calls, calls and calls again. Bluffing him is a waste of money.', tight: 0.44, agg: 0.28, bluff: 0.05, call: 0.86, slow: 0.25, size: 0.50, tempo: 1.15, tiltSens: 0.2, iq: 0.36 },
+  { id: 'liver', name: 'The Digger', desc: 'Keeps digging at the pot, one street at a time.', tight: 0.45, agg: 0.70, bluff: 0.18, call: 0.44, slow: 0.18, size: 0.70, tempo: 0.95, tiltSens: 0.4, iq: 0.62 },
+  { id: 'mauler', name: 'The Mauler', desc: 'Drags you into big, messy pots with middling cards.', tight: 0.30, agg: 0.66, bluff: 0.22, call: 0.64, slow: 0.12, size: 0.78, tempo: 0.90, tiltSens: 0.7, iq: 0.28 },
+  { id: 'lumber', name: 'The Lumberjack', desc: 'Builds the pot chop by chop and swings big at the end.', tight: 0.48, agg: 0.64, bluff: 0.16, call: 0.46, slow: 0.35, size: 0.82, tempo: 1.05, tiltSens: 0.4, iq: 0.50 },
+  { id: 'awkward', name: 'Oddball', desc: 'Bets when he should check, checks when he should bet. Good luck reading it.', tight: 0.38, agg: 0.58, bluff: 0.34, call: 0.50, slow: 0.40, size: 0.75, tempo: 1.10, tiltSens: 0.6, iq: 0.44 },
+  { id: 'gambler', name: 'High Roller', desc: 'Loves a big pot, and loves it even more when he’s losing.', tight: 0.36, agg: 0.78, bluff: 0.34, call: 0.54, slow: 0.15, size: 1.10, tempo: 0.90, tiltSens: 1.0, iq: 0.40 },
+  { id: 'banker', name: 'The Banker', desc: 'Wins a little, locks it up and lets you do the worrying.', tight: 0.62, agg: 0.52, bluff: 0.10, call: 0.32, slow: 0.30, size: 0.52, tempo: 1.15, tiltSens: 0.2, iq: 0.78 },
+  { id: 'student', name: 'The Student', desc: 'Watches everything you do, and remembers.', tight: 0.54, agg: 0.62, bluff: 0.20, call: 0.44, slow: 0.28, size: 0.62, tempo: 1.25, tiltSens: 0.3, iq: 0.97 },
+  { id: 'barroom', name: 'Bar Fighter', desc: 'Raises first and looks at his cards later.', tight: 0.22, agg: 0.88, bluff: 0.40, call: 0.60, slow: 0.05, size: 1.05, tempo: 0.70, tiltSens: 1.3, iq: 0.10 },
+  { id: 'volume', name: 'Machine Gun', desc: 'A bet on every street in nearly every hand. Small, but it never stops.', tight: 0.34, agg: 0.80, bluff: 0.30, call: 0.42, slow: 0.08, size: 0.45, tempo: 0.72, tiltSens: 0.4, iq: 0.52 },
+  { id: 'ambusher', name: 'The Ambusher', desc: 'Lies still with good cards and pounces when you bet.', tight: 0.54, agg: 0.62, bluff: 0.12, call: 0.44, slow: 0.66, size: 0.85, tempo: 1.20, tiltSens: 0.4, iq: 0.68 },
+  { id: 'matador', name: 'The Matador', desc: 'Waves you in, steps aside and takes your chips.', tight: 0.50, agg: 0.50, bluff: 0.24, call: 0.54, slow: 0.50, size: 0.66, tempo: 1.12, tiltSens: 0.3, iq: 0.85 },
+  { id: 'bully', name: 'The Bully', desc: 'Leans on anyone who folds. Backs down from anyone who doesn’t.', tight: 0.34, agg: 0.86, bluff: 0.36, call: 0.32, slow: 0.08, size: 1.00, tempo: 0.82, tiltSens: 0.9, iq: 0.38 },
+  { id: 'survivor', name: 'The Survivor', desc: 'Hangs on with a handful of chips for longer than seems possible.', tight: 0.62, agg: 0.46, bluff: 0.10, call: 0.36, slow: 0.22, size: 0.55, tempo: 1.10, tiltSens: 0.2, iq: 0.58 },
+  { id: 'metronome', name: 'The Metronome', desc: 'The same bet, at the same speed, every time.', tight: 0.52, agg: 0.60, bluff: 0.08, call: 0.44, slow: 0.15, size: 0.60, tempo: 1.00, tiltSens: 0.1, iq: 0.54 },
+  { id: 'trickster', name: 'The Trickster', desc: 'Bluffs with a straight face, and shows you a bluff to hide a monster.', tight: 0.40, agg: 0.70, bluff: 0.52, call: 0.40, slow: 0.45, size: 0.76, tempo: 1.05, tiltSens: 0.4, iq: 0.86 },
+  { id: 'outside', name: 'Long Range', desc: 'Keeps the pot at arm’s length and pokes at it.', tight: 0.56, agg: 0.60, bluff: 0.16, call: 0.34, slow: 0.18, size: 0.50, tempo: 0.98, tiltSens: 0.3, iq: 0.76 },
+  { id: 'bulldozer', name: 'The Bulldozer', desc: 'Pushes chips forward until something gives.', tight: 0.30, agg: 0.92, bluff: 0.30, call: 0.50, slow: 0.05, size: 1.10, tempo: 0.80, tiltSens: 0.7, iq: 0.24 },
+  { id: 'loose', name: 'Loose Cannon', desc: 'Any two cards, any bet, any time.', tight: 0.20, agg: 0.76, bluff: 0.50, call: 0.62, slow: 0.25, size: 1.00, tempo: 0.78, tiltSens: 1.4, iq: 0.14 },
+  { id: 'lion', name: 'Wounded Lion', desc: 'Calm with a big stack. With a small one, he bites.', tight: 0.50, agg: 0.66, bluff: 0.22, call: 0.46, slow: 0.20, size: 0.90, tempo: 1.00, tiltSens: 1.1, iq: 0.46 },
+  { id: 'strongman', name: 'The Strongman', desc: 'Calls you down on strength alone, then raises on it.', tight: 0.38, agg: 0.62, bluff: 0.14, call: 0.70, slow: 0.15, size: 0.92, tempo: 1.02, tiltSens: 0.5, iq: 0.32 },
+  { id: 'olympian', name: 'Golden Boy', desc: 'Plays every hand the way the book says. He has read the book.', tight: 0.55, agg: 0.68, bluff: 0.18, call: 0.40, slow: 0.25, size: 0.65, tempo: 0.92, tiltSens: 0.4, iq: 0.80 }
 ];
 
 /**
- * 10 temperaments. They decide how someone chats, and a little of how they cope:
+ * 22 temperaments. They decide how someone chats, and a little of how they cope:
  * tilt multiplies how hard losses hit, nerve is courage in big pots, talk is chattiness.
+ * `lean` is what it does to his boxing: how much more or less he likes a move.
  */
 export const TEMPERS = [
   { id: 'friendly', name: 'Friendly' }, { id: 'dry', name: 'Dry' }, { id: 'cocky', name: 'Cocky' }, { id: 'grumpy', name: 'Grumpy' },
@@ -45,5 +78,17 @@ export const TEMPERS = [
   { id: 'nervous', name: 'Nervous', tilt: 1.15, nerve: -0.2, onTilt: 'scared' },
   { id: 'superstitious', name: 'Superstitious', tilt: 1.25 },
   { id: 'polite', name: 'Polite', tilt: 0.7 },
-  { id: 'dramatic', name: 'Dramatic', tilt: 1.4, talk: 0.2 }
+  { id: 'dramatic', name: 'Dramatic', tilt: 1.4, talk: 0.2 },
+  { id: 'gloomy', name: 'Gloomy', tilt: 0.9, onTilt: 'scared', lean: { block: 1.3 } },
+  { id: 'menacing', name: 'Menacing', tilt: 0.7, nerve: 0.15, onTilt: 'spew', lean: { power: 1.3, clinch: 0.7 } },
+  { id: 'hyper', name: 'Hyper', tilt: 1.2, talk: 0.25, onTilt: 'spew', lean: { jab: 1.25, block: 0.75 } },
+  { id: 'shy', name: 'Shy', tilt: 0.95, nerve: -0.12, talk: -0.1, onTilt: 'scared', lean: { clinch: 1.4 } },
+  { id: 'philosophical', name: 'Philosophical', tilt: 0.45, nerve: 0.05, onTilt: 'call', lean: { slip: 1.25 } },
+  { id: 'businesslike', name: 'Businesslike', tilt: 0.55, talk: -0.1, lean: { jab: 1.2 } },
+  { id: 'forgetful', name: 'Forgetful', tilt: 0.8 },
+  { id: 'vain', name: 'Vain', tilt: 1.35, lean: { slip: 1.3, clinch: 0.6 } },
+  { id: 'hungry', name: 'Hungry', nerve: 0.1, onTilt: 'call', lean: { body: 1.3 } },
+  { id: 'stubborn', name: 'Stubborn', tilt: 1.1, nerve: 0.12, onTilt: 'call', lean: { body: 1.2, slip: 0.75 } },
+  { id: 'sentimental', name: 'Sentimental', tilt: 1.15, nerve: -0.05, lean: { clinch: 1.3 } },
+  { id: 'suspicious', name: 'Suspicious', tilt: 1.05, onTilt: 'scared', lean: { block: 1.2, slip: 1.15 } }
 ];

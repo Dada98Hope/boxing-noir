@@ -25,7 +25,7 @@ test('every world has its own past of 75 years or more', () => {
   const all = everyone(c);
   assert.ok(all.length > 600, `${all.length} professionals`);
   assert.equal(new Set(all.map(f => f.id)).size, all.length);
-  assert.ok(new Set(all.map(f => f.style)).size === 30 && new Set(all.map(f => f.temper)).size === 10);
+  assert.ok(new Set(all.map(f => f.style)).size === 60 && new Set(all.map(f => f.temper)).size === 22);
 });
 
 test('records are made fight by fight, and the books agree with them', () => {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CRAFT, GUIDE, MOVES } from '../public/js/data/ringcraft.js';
-import { PERSONALITIES } from '../public/js/data/styles.js';
+import { PERSONALITIES, TEMPERS } from '../public/js/data/styles.js';
 import { CLINCHES, FULL_GAS, allowed, boxCorner, createBoxing, exchange, impact, riseChance, startExchange } from '../public/js/engine/box.js';
 import { feints, plan, remember } from '../public/js/engine/boxbot.js';
 import { closeBout, createCareer, isFightWeek, openBout, scoutReport, sign, spendWeek } from '../public/js/career/career.js';
@@ -93,7 +93,7 @@ test('whole fights keep to the rules, and can be saved at any moment', () => {
 
 test('all thirty styles know how to box', () => {
   assert.deepEqual(Object.keys(CRAFT).sort(), PERSONALITIES.map(p => p.id).sort());
-  assert.equal(new Set(Object.values(CRAFT).map(x => x.name)).size, 30);
+  assert.equal(new Set(Object.values(CRAFT).map(x => x.name)).size, 60);
   for (const x of Object.values(CRAFT)) assert.ok(x.mix.length === MOVES.length && x.mix.every(n => n > 0) && MOVES.includes(x.habit[1]));
 });
 
@@ -146,4 +146,26 @@ test('fights end early about as often as in real boxing, at every length', async
     for (let i = 0; i < n; i++) if (playBoxing({ fighters: [man(), man()], rounds, power: amateur ? 'middle' : power, amateur }).outcome.method === 'KO') ko++;
     assert.ok(Math.abs(ko / n - STOPPED[power]) < 0.1, `${power} ${rounds}: ${ko / n}`);
   }
+});
+
+test('sixty styles and twenty-two temperaments, all of them different', async () => {
+  const { LINES } = await import('../public/js/data/lines.js'), { MOVES: moves, PLAN_B, planText } = await import('../public/js/data/ringcraft.js');
+  const { planB, weigh } = await import('../public/js/engine/boxbot.js'), { traitOf } = await import('../public/js/engine/people.js');
+  const all = Object.values(CRAFT), once = list => assert.equal(new Set(list).size, list.length);
+  assert.equal(all.length, 60);
+  for (const list of [all.map(x => x.name), all.map(x => x.desc), all.map(x => String(x.mix)), PERSONALITIES.map(p => p.id), PERSONALITIES.map(p => p.name), PERSONALITIES.map(p => p.desc)]) once(list);
+  for (const x of all) {
+    assert.equal(x.mix.length, moves.length);
+    if (x.from) { assert.ok(PLAN_B[x.from] && Object.keys(x.shift).every(m => moves.includes(m)), x.name); assert.ok(!/undefined/.test(planText(x))); }
+  }
+  assert.deepEqual(TEMPERS.map(t => t.id).sort(), Object.keys(LINES).sort());
+  assert.equal(TEMPERS.length, 22);
+  for (const p of PERSONALITIES) assert.ok(scoutReport({ id: 'x', style: p.id, temper: 'gloomy' }, 4, 'box').at(-1).text.includes(planText(CRAFT[p.id])), p.id);
+  // The Finisher only turns into one when there is something to finish.
+  const t = createBoxing({ fighters: [{ name: 'A', isHero: true }, { name: 'B', trait: traitOf('finisher', 'dry', 'B') }], rounds: 6, power: 'middle' });
+  const swing = () => { const w = weigh(t, 1); return w.find(x => x[0] === 'power')[1] / w.reduce((s, x) => s + x[1], 0); };
+  t.hand = 1;
+  const calm = swing();
+  t.players[0].stack = 40;
+  assert.ok(planB(t, 1) && swing() > calm * 1.3);
 });

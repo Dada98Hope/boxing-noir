@@ -1,7 +1,7 @@
 // Plays thousands of fights between the computer fighters and prints how they end.
 //   node tools/balance.js [fights per setting]           how fights end by length and weight
 //   node tools/balance.js styles [fights per pairing]    who beats whom
-import { PERSONALITIES } from '../public/js/data/styles.js';
+import { PERSONALITIES, TEMPERS } from '../public/js/data/styles.js';
 import { decide } from '../public/js/engine/bot.js';
 import { act, corner, createBout, dealStreet, settle, startHand } from '../public/js/engine/bout.js';
 import { traitOf } from '../public/js/engine/people.js';
@@ -19,7 +19,7 @@ export function playBout(o, brains = []) {
   return t;
 }
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const TEMPER = ['friendly', 'dry', 'chill', 'nervous', 'dramatic', 'polite'];
+const TEMPER = TEMPERS.map(t => t.id);
 export const someone = (style = pick(PERSONALITIES).id) => { const name = `x${Math.random()}`; return { name, trait: traitOf(style, pick(TEMPER), name) }; };
 
 if (process.argv[1].endsWith('balance.js')) {

@@ -1,6 +1,7 @@
 // What a boxing fight looks like and says. ring.js runs it; everything here only turns
 // the state into words and pictures.
-import { ANSWER, CRAFT, GUIDE, MOVES, MOVE_NAMES, habitText } from '../data/ringcraft.js';
+import { ANSWER, CRAFT, GUIDE, MOVES, MOVE_NAMES, habitText, planText } from '../data/ringcraft.js';
+import { planB } from '../engine/boxbot.js';
 import { ANNOUNCER, CALL, CORNER, COUNT, HALL, OTHER_STOOL, QUIET, RINGSIDE, ROUND_CARD, SHOUTS, STOOL, TELLS, WHY } from '../data/ringtalk.js';
 import { roundNet, totals } from '../engine/bout.js';
 import { CLINCHES, COST, allowed } from '../engine/box.js';
@@ -142,6 +143,7 @@ export function boxAdvice(t) {
   const tips = [], { habit } = CRAFT[him.trait.id], [m, n] = most(him.did) || [], total = sum(him.did), mine = most(me.did);
   if (him.habit[0] >= 3 && him.habit[1] / him.habit[0] >= 0.45) tips.push(['habit', `${line(STOOL.habit)} ${habitText(habit)} ${ANSWER[habit[1]]}.`]);
   if (total >= 6 && n / total >= 0.36) tips.push([`most ${m}`, `It’s mostly ${{ jab: 'jabs', power: 'big swings', body: 'body shots', block: 'blocking', slip: 'slipping', clinch: 'holding' }[m]} from him. ${ANSWER[m]}.`]);
+  if (planB(t, 1)) tips.push(['plan', `Watch it now. ${planText(CRAFT[him.trait.id])}`]);
   if (him.tells >= 4 && him.feints / him.tells >= 0.4) tips.push(['feints', line(STOOL.feints)]);
   else if (him.tells >= 4 && him.feints / him.tells <= 0.15) tips.push(['honest', line(STOOL.honest)]);
   const [key, tip] = tips.find(x => x[0] !== t.tipped) || []; // not the same advice two rounds running

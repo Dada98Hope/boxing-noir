@@ -5,7 +5,7 @@ import { NATIONS } from '../data/nations.js';
 import { createBout } from '../engine/bout.js';
 import { createBoxing, punchOf } from '../engine/box.js';
 import { feints, habitPull } from '../engine/boxbot.js';
-import { ANSWER, CRAFT, MOVES, MOVE_NAMES, habitText } from '../data/ringcraft.js';
+import { ANSWER, CRAFT, MOVES, MOVE_NAMES, habitText, planText } from '../data/ringcraft.js';
 import { ME, ORGS, TITLES, YEAR, ageOf, byId, createWorld, crown, eligible, expected, foundOrgs, fullName, idOf, isUndisputed, isWorld, logFight, news, openReign, orgsIn, ranking, titleWords, worldBelts, rested, roundsFor, sendHome, seqOf, traitFor, vacate, worldWeek } from './world.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -449,18 +449,25 @@ export function scoutReport(f, level, style = 'poker') {
   return out;
 }
 
+/** What his temper does to his boxing. */
+const leanText = lean => {
+  const m = lean && Object.keys(lean).reduce((a, b) => (lean[b] > lean[a] ? b : a));
+  return m ? ` It shows in the ring: ${{ jab: 'he’s busy with the jab', power: 'he swings hard', body: 'he keeps going to the body', block: 'he covers up early', slip: 'he likes to make you miss', clinch: 'he holds a lot' }[m]}.` : '';
+};
+
 function boxReport(tr, level) {
   const x = CRAFT[tr.id], out = [], sum = x.mix.reduce((a, b) => a + b, 0), fav = MOVES[x.mix.indexOf(Math.max(...x.mix))];
   if (level >= 1) out.push({ title: x.name, text: x.desc });
-  if (level >= 2) out.push({ title: 'Temper', text: `${tr.temper[0].toUpperCase()}${tr.temper.slice(1)}, and ${TILT[tr.onTilt]}. ${tr.tiltSens > 1 ? 'Easy to rattle.' : tr.tiltSens < 0.35 ? 'Almost impossible to rattle.' : 'Takes a few good shots to rattle.'}` });
+  if (level >= 2) out.push({ title: 'Temper', text: `${tr.temper[0].toUpperCase()}${tr.temper.slice(1)}, and ${TILT[tr.onTilt]}. ${tr.tiltSens > 1 ? 'Easy to rattle.' : tr.tiltSens < 0.35 ? 'Almost impossible to rattle.' : 'Takes a few good shots to rattle.'}${leanText(tr.lean)}` });
   if (level >= 3) out.push({ title: 'What he likes to do', stats: MOVES.map((m, i) => [MOVE_NAMES[m], share(x.mix[i] / sum)]) });
   if (level >= 4) out.push({ title: 'How to beat him', text: [
     `${habitText(x.habit)} ${ANSWER[x.habit[1]]}.`,
+    planText(x),
     habitPull(tr) > 0.4 ? 'He can’t help himself.' : habitPull(tr) < 0.3 ? 'He’s clever enough to break the habit, so don’t count on it.' : '',
     feints(tr) > 0.3 ? 'He feints a lot. Don’t trust what he shows you.' : feints(tr) < 0.2 ? 'He rarely feints: what you see is what you get.' : '',
     punchOf(tr) > 1.12 ? 'He hits harder than most.' : '',
     fav !== x.habit[1] ? `Mostly he likes to ${{ jab: 'jab', power: 'swing big', body: 'work the body', block: 'cover up', slip: 'slip and counter', clinch: 'hold' }[fav]}. ${ANSWER[fav]}.` : ''
-  ].filter(Boolean).slice(0, 4).join(' ') });
+  ].filter(Boolean).slice(0, 5).join(' ') });
   return out;
 }
 

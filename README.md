@@ -10,7 +10,7 @@ A boxing career where the fights are heads-up poker, your chips being your healt
 No dependencies; needs Node only for the server and tests. The career is saved in the browser.
 
 - `public/js/engine/` the poker: `bout.js` holds the fight rules and their numbers, `bot.js` the opponents (from Poker Noir, tuned for two players)
-- `public/js/engine/box.js`, `boxbot.js` the boxing fight and its opponents; `public/js/data/ringcraft.js` the moves, and how each of the thirty styles boxes
+- `public/js/engine/box.js`, `boxbot.js` the boxing fight and its opponents; `public/js/data/ringcraft.js` the moves, and how each of the sixty styles boxes
 - `public/js/data/ringtalk.js` everything said in a boxing fight, one line of text per line; what fits when is in `public/js/ui/boxing.js`
 - `public/js/career/` the weeks, offers, titles, and the division living its own life, starting 75 to 110 years before you
 - `public/js/career/legacy.js` the history books: records, yearbooks and the GOAT formula, all added up from a log of every professional bout

@@ -30,7 +30,7 @@ export function traitOf(style, temper, seed) {
   const around = (v, range, salt, lo, hi) => clamp(v + (h(salt) - 0.5) * range, lo, hi);
   const base = styleOf(style), mood = temperOf(temper);
   return {
-    ...base, iq: iqOf(style, seed), temper,
+    ...base, iq: iqOf(style, seed), temper, lean: mood.lean || null,
     tight: around(base.tight, 0.10, 'tight', 0.16, 0.80), agg: around(base.agg, 0.12, 'agg', 0.16, 0.96),
     bluff: around(base.bluff, 0.10, 'bluff', 0.03, 0.60), call: around(base.call, 0.12, 'call', 0.18, 0.92),
     slow: around(base.slow, 0.12, 'slow', 0.03, 0.80), size: around(base.size, 0.18, 'size', 0.30, 1.35),
