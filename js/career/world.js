@@ -20,6 +20,8 @@ const bell = r => r() + r() + r() - 1.5; // roughly −1.5 to 1.5, mostly near 0
 export const ageOf = (f, week) => Math.floor((week - f.born) / YEAR);
 export const fullName = f => `${f.first} ${f.last}`;
 export const recordText = f => `${f.w}–${f.l}${f.d ? `–${f.d}` : ''}`;
+/** The record with the wins that came early. */
+export const fullRecord = f => `${recordText(f)}, ${f.ko || 0} KO`;
 export const traitFor = f => traitOf(f.style, f.temper, f.id);
 
 /**
@@ -213,12 +215,12 @@ function turnover(w, { week, country, busy, random }) {
       // Age gets everyone; losing gets most of them sooner.
       const quit = (age >= 34 ? (age - 33) * 0.02 : 0) + (age >= 24 && f.l > f.w && f.l > 8 ? 0.045 : 0);
       if (random() < (belt ? quit * 0.4 : quit)) {
-        if (f.pts > 1650) news(w, week, `${fullName(f)} retires at ${age}, ${recordText(f)}.`);
+        if (f.pts > 1650) news(w, week, `${fullName(f)} retires at ${age}, ${fullRecord(f)}.`);
         leave(w, f, week);
       }
     } else if (age >= 19 && random() < 0.12) {
       // Amateurs you met on the way up can be waiting for you as professionals. When the paid ranks are full, some go home.
-      if (count(true) < PROS) Object.assign(f, { pro: true, pts: Math.round(1000 + Math.max(0, f.pts - 1000) * 0.6), am: `${f.w}–${f.l}`, w: 0, l: 0, d: 0, ko: 0 });
+      if (count(true) < PROS) Object.assign(f, { pro: true, pts: Math.round(1000 + Math.max(0, f.pts - 1000) * 0.6), am: fullRecord(f), w: 0, l: 0, d: 0, ko: 0 });
       else if (age >= 22) leave(w, f, week);
     }
   }

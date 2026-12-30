@@ -148,8 +148,8 @@ export function yearbook(c, year) {
     if (x.title) titles.push(x);
     if (x.method === 'Draw') continue;
     const worth = 3 + (x.method === 'Decision' ? 0 : 1) + ({ nat: 4, cont: 7, world: 14 }[x.title] || 0);
-    const a = (score[x.a] ||= { id: x.a, v: 0, w: 0, l: 0 }), b = (score[x.b] ||= { id: x.b, v: 0, w: 0, l: 0 });
-    a.v += worth; a.w++; b.v -= 5; b.l++;
+    const a = (score[x.a] ||= { id: x.a, v: 0, w: 0, l: 0, ko: 0 }), b = (score[x.b] ||= { id: x.b, v: 0, w: 0, l: 0, ko: 0 });
+    a.v += worth; a.w++; if (x.method !== 'Decision') a.ko++; b.v -= 5; b.l++;
   }
   for (const s of Object.values(score)) if (!best || s.v > best.v) best = s;
   const holder = t => reigns.findLast(r => r.t === t && r.from < to && (r.to === null || r.to >= to));
