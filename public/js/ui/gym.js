@@ -188,6 +188,7 @@ function openTeam() {
 const RULES = `<div class="list">
   <div><b>Your chips are your health.</b> You start around 100. Lose them all and you’re knocked out.</div>
   <div><b>Six hands make a round.</b> Whoever took health off the other wins it 10–9.</div>
+  <div><b>Don’t back off all night.</b> Fold before the flop twice in a row and you’re on the ropes: it costs 4 extra health, then 8, then 12 each time, until you play a hand. The same goes for him.</div>
   <div><b>Lose 40 or more in one hand</b> and you go down, which costs another point if you lose the round.</div>
   <div><b>Between rounds</b> each corner gives back 5 to 15 health, plus stamina and cutman, and more if you’re badly hurt.</div>
   <div><b>After the last bell</b> the points decide. Level cards are a draw, except for amateurs.</div>

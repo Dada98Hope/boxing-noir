@@ -2,6 +2,10 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '1.4.1', date: '2026-12-30', title: 'On the ropes',
+    changes: ['Folding before the flop hand after hand now hurts: from the second fold in a row it costs 4, then 8, then 12 extra health, until you play a hand. It goes for both fighters.', 'Very careful opponents can no longer fold their way through a fight. They lose more health and are knocked out more often, and they fight back when cornered.']
+  },
+  {
     version: '1.4.0', date: '2026-12-30', title: 'Make it yours',
     changes: [
       'All 34 themes from Poker Noir, and the ring takes on their colours.',

@@ -81,6 +81,32 @@ test('the corner gives back 5 to 15, more when badly hurt', () => {
   }
 });
 
+test('backing off again and again puts you on the ropes', () => {
+  const t = createBout({ fighters: [{ name: 'A' }, { name: 'B' }], rounds: 4 }), shots = [];
+  const total = t.players[0].stack + t.players[1].stack;
+  const until = seat => { // seat folds whenever it can, the other one raises
+    while (t.phase === 'act') act(t, t.turn === seat ? { type: 'fold' } : { type: 'raise', to: 6 });
+    return settle(t).shot;
+  };
+  for (let i = 0; i < 5; i++) { startHand(t); shots.push(until(0)); }
+  assert.deepEqual(shots, [0, 4, 8, 12, 12]);
+  assert.equal(t.players[0].stack + t.players[1].stack, total);
+  t.players[0].stack = 3; t.players[1].stack = total - 3; // a last shot can finish it
+  startHand(t);
+  until(0);
+  assert.equal(t.outcome.method, 'KO');
+  assert.equal(t.outcome.winner, 1);
+});
+
+test('playing a hand gets you off the ropes', () => {
+  const t = createBout({ fighters: [{ name: 'A' }, { name: 'B' }], rounds: 4 });
+  t.players[0].backing = 3;
+  startHand(t);
+  while (t.phase !== 'showdown') { if (t.phase === 'deal') dealStreet(t); else act(t, { type: 'call' }); }
+  assert.equal(settle(t).shot, 0);
+  assert.equal(t.players[0].backing, 0);
+});
+
 test('level cards: professionals draw, amateurs do not', () => {
   const pro = two({ rounds: 1 }), am = two({ rounds: 1, amateur: true });
   foldRound(pro);

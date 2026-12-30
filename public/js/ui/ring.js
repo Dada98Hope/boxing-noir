@@ -5,7 +5,7 @@ import { closeBout, foeOf, scoutReport } from '../career/career.js';
 import { TITLES, fullName } from '../career/world.js';
 import { LINES } from '../data/lines.js';
 import { decide, thinkTime } from '../engine/bot.js';
-import { act, corner, dealStreet, legal, retire, roundNet, settle, startHand, totals } from '../engine/bout.js';
+import { act, corner, dealStreet, legal, retire, ropes, roundNet, settle, startHand, totals } from '../engine/bout.js';
 import { RANK_PLURAL, RANK_STR, bestHand, equities, handRank } from '../engine/cards.js';
 import { cardBack, cardFace } from './cardView.js';
 import { belt, $, ICON, brief, chipCard, esc, faceOf, plural, setHTML, signed, toast } from './dom.js';
@@ -182,7 +182,8 @@ async function land(id) {
   app.save();
   ui.eq = null;
   const name = i => (i === 0 ? 'You' : esc(foe.last)), took = r.winner === 0 ? 'land' : 'lands';
-  feed(r.winner < 0 ? `Split pot<small>${esc(r.label)}</small>` : `${name(r.winner)} ${took} ${r.damage}${r.label ? `<small>${esc(r.label)}</small>` : ''}`);
+  const note = r.shot ? `${r.hurt === 0 ? 'You’re' : `${esc(foe.last)} is`} on the ropes: ${r.shot} extra` : esc(r.label);
+  feed(r.winner < 0 ? `Split pot<small>${esc(r.label)}</small>` : `${name(r.winner)} ${took} ${r.damage}${note ? `<small>${note}</small>` : ''}`);
   if (r.hurt >= 0) hit(r.hurt, r.damage);
   draw();
   if (r.damage >= t.bb * 8 && Math.random() < 0.75) say(LINES[foe.temper][r.hurt === 1 ? 'hurt' : 'hit'], 700);
@@ -397,7 +398,8 @@ function drawDock() {
   let html;
   if (t.phase === 'act' && t.turn === 0 && answer) {
     const { toCall, callAmount, canRaise, maxTo } = legal(t, 0), sizing = !$('raise-tray').hidden, open = t.currentBet === 0;
-    html = btn('fold', 'Fold', '', toCall ? '' : 'disabled') + btn('call', toCall ? two(callAmount >= h.stack ? 'All-in' : 'Call', callAmount) : 'Check')
+    const extra = toCall ? ropes(t, 0) : 0;
+    html = btn('fold', extra ? two('Fold', `−${extra} extra`) : 'Fold', '', toCall ? '' : 'disabled') + btn('call', toCall ? two(callAmount >= h.stack ? 'All-in' : 'Call', callAmount) : 'Check')
       + (canRaise ? btn('raise', sizing ? two(raiseTo >= maxTo ? 'All-in' : open ? 'Bet' : 'Raise to', raiseTo) : open ? 'Bet' : 'Raise', 'primary raise') : '');
   } else if (t.phase !== 'idle' && !h.folded && !h.allIn && !t.runout && t.phase !== 'showdown' && t.phase !== 'corner') {
     html = btn('armFold', 'Check or fold', 'pre', `aria-pressed="${armed === 'fold'}"`) + btn('armCall', 'Call any', 'pre', `aria-pressed="${armed === 'call'}"`) + btn('skip', ICON.skip, 'fit', 'aria-label="Skip ahead"');

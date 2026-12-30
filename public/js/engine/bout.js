@@ -19,6 +19,8 @@ export const HANDS = 6;            // hands in a round
 export const KNOCKDOWN = 40;       // lose this much in one hand and you're on the canvas
 export const REST = [5, 15];       // health your corner gives back between rounds
 
+export const ROPES = [0, 4, 8, 12]; // extra health lost for folding before the flop again and again
+
 export const PATCH = 5;            // and one more for every so much health lost
 
 /**
@@ -48,6 +50,12 @@ export function legal(t, seat) {
   return { toCall, callAmount: Math.min(p.stack, toCall), canRaise: p.stack > toCall && reopened && opponentCanRespond, minTo, maxTo };
 }
 
+/**
+ * What folding before the flop would cost on top of the blind. The first time is free;
+ * keep backing off and you're on the ropes, where the other man hits you for nothing.
+ */
+export const ropes = (t, seat) => (t.street > 0 ? 0 : Math.min(t.players[seat].stack, ROPES[Math.min(t.players[seat].backing || 0, ROPES.length - 1)]));
+
 /** Points so far as [red, blue]. */
 export const totals = t => t.cards.reduce(([a, b], r) => [a + r[0], b + r[1]], [0, 0]);
 
@@ -65,7 +73,7 @@ const fighter = (id, f) => ({
   hole: [], bet: 0, totalBet: 0, actedTo: null, folded: true, allIn: false, last: null, line: '', heat: 0, plan: null,
   id, isHero: !!f.isHero, name: f.name, ref: f.ref ?? null, trait: f.trait || null,
   stack: f.health ?? START_HEALTH, startStack: f.health ?? START_HEALTH, corner: f.corner || 0,
-  confidence: 55, tilt: 0, grudge: -1, foldRow: 0, met: f.met || 0,
+  confidence: 55, tilt: 0, grudge: -1, foldRow: 0, backing: 0, met: f.met || 0,
   hands: 0, vpip: 0, pfr: 0, shoves: 0, aggActs: 0, callActs: 0, faced: 0, gaveUp: 0, showdowns: 0, won: 0,
   didVpip: false, didPfr: false
 });
@@ -289,18 +297,24 @@ export function settle(t, { random = Math.random } = {}) {
   if (t.phase !== 'showdown') throw new Error('not at showdown');
   const live = inHand(t), pot = t.pot, uncontested = live.length === 1;
   const before = t.players.map(p => p.stack + p.totalBet);
-  let winner = -1, winIds = [], label = '';
+  let winner = -1, winIds = [], label = '', shot = 0;
 
   if (uncontested) {
     const w = live[0];
     winner = w.id;
     w.stack += pot;
+    const l = t.players[1 - w.id];
+    shot = ropes(t, l.id);
+    l.stack -= shot;
+    w.stack += shot;
+    l.backing = t.street === 0 ? (l.backing || 0) + 1 : 0;
+    w.backing = 0;
     w.confidence = Math.min(100, w.confidence + 6);
     w.tilt = Math.max(0, w.tilt - 5);
     if (!w.isHero && random() < 0.16) t.revealed = [w.id]; // now and then they show you what they had
   } else {
     const evals = t.players.map(p => bestHand([...p.hole, ...t.community]));
-    for (const p of t.players) p.showdowns++;
+    for (const p of t.players) { p.showdowns++; p.backing = 0; }
     const d = evals[0].score - evals[1].score;
     winner = d > 0 ? 0 : d < 0 ? 1 : -1;
     // Both have the same in the pot, so a tie splits evenly.
@@ -334,9 +348,10 @@ export function settle(t, { random = Math.random } = {}) {
   if (down) { t.downs[hurt]++; t.knockdowns[hurt]++; }
   t.pot = 0;
   t.turn = -1;
-  t.result = { uncontested, winner, winIds, label, pot, net, damage, hurt, down, ko: ko >= 0, bell: false };
+  t.result = { uncontested, shot, winner, winIds, label, pot, net, damage, hurt, down, ko: ko >= 0, bell: false };
   if (winner < 0) pushLog(t, `Split pot: ${label}.`);
   else pushLog(t, `${t.players[winner].name} takes ${damage}${label ? `: ${label}` : ''}.`);
+  if (shot) pushLog(t, `${t.players[hurt].name} is on the ropes: ${shot} of it for backing off again.`);
   if (down) pushLog(t, `${t.players[hurt].name} goes down!`);
 
   t.phase = 'idle';
