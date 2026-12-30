@@ -8,7 +8,8 @@ import { ME, TITLES, ageOf, byId, expected, fullName, ranking, recordText } from
 import { POWER_NOTE, divisionOf } from '../data/divisions.js';
 import { NATIONS } from '../data/nations.js';
 import { filmHtml, openFighter, openGoats, openHistory } from './books.js';
-import { $, ICON, brief, cash, esc, faceBox, flag, plural, ringName, toast } from './dom.js';
+import { openSaves } from './saves.js';
+import { $, ICON, belt, beltRow, brief, cash, esc, faceBox, flag, plural, ringName, toast } from './dom.js';
 import { closeSheet, openSheet, refreshSheet } from './sheet.js';
 import { sfx } from './sfx.js';
 
@@ -36,7 +37,7 @@ function draw() {
     <header class="me">${faceBox(me, c().week, 'm', { health: 100 - c().fatigue * 0.3, guard: false })}
       <div class="about"><h2>${esc(fullName(me))}</h2><p>${me.nick ? `“${esc(me.nick)}” · ` : ''}${status}</p><p>${recordText(me)}${me.ko ? `, ${me.ko} KO` : ''} · age ${age(c())}</p></div>
       <div class="money"><b class="tabular">${brief(c().money)}</b><span>${c().pro || wages(c()) ? `−${cash(wages(c()) + (c().pro ? LIVING : 0))}/wk` : 'Money'}</span></div></header>
-    ${belts.length ? `<div class="belts">${belts.map(b => `<span class="belt">${TITLES[b]} champion</span>`).join('')}</div>` : ''}
+    ${beltRow([...belts].reverse())}
     ${c().retired ? retiredBox() : `${mainBox()}${weekBox()}`}
     <nav class="nav">${[['ranks', ICON.stats, 'Rankings'], ['goats', ICON.crown, 'GOATs'], ['history', ICON.book, 'History'], ['record', ICON.trophy, 'Record'], ['team', ICON.people, 'Team'], ['settings', ICON.settings, 'More']].map(([d, i, n]) => `<button class="btn" data-do="${d}">${i}${n}</button>`).join('')}</nav>
     ${c().world.news.length ? `<p class="news-line">${esc(c().world.news[0].text)}</p>` : ''}
@@ -56,7 +57,7 @@ function mainBox() {
 
 function offerRow(o, i) {
   const f = byId(c().world, o.foe);
-  return `<button class="offer" data-do="offer" data-v="${i}">${faceBox(f, c().week, 's')}<div><b>${esc(fullName(f))}</b><span>${recordText(f)} · ${o.rounds} rounds · ${o.weeks} wk</span>${o.titles.length || o.short ? `<span class="${o.titles.length ? 'title' : ''}">${o.event}</span>` : ''}</div><div class="pay">${o.purse ? `<b class="tabular">${brief(o.purse)}</b>` : ''}<span>${oddsWord(f)}</span></div></button>`;
+  return `<button class="offer" data-do="offer" data-v="${i}">${faceBox(f, c().week, 's')}<div><b>${esc(fullName(f))}</b><span>${recordText(f)} · ${o.rounds} rounds · ${o.weeks} wk</span>${o.titles.length || o.short ? `<span class="${o.titles.length ? `title ${o.titles[0]}` : ''}">${o.titles.map(t => belt(t)).join('')}${o.event}</span>` : ''}</div><div class="pay">${o.purse ? `<b class="tabular">${brief(o.purse)}</b>` : ''}<span>${oddsWord(f)}</span></div></button>`;
 }
 
 function oddsWord(f) {
@@ -71,7 +72,7 @@ const conditionFacts = () => {
 
 function fightBox() {
   const { fight } = c(), f = foeOf(c()), left = fight.week - c().week, all = Math.max(1, fight.weeks);
-  return `<section class="card-box hot"><h3><b>${fight.event}</b>${left > 0 ? `${plural(left, 'week')} to go` : 'Fight night'}</h3>
+  return `<section class="card-box hot"><h3><b>${fight.titles.map(t => belt(t)).join('')}${fight.event}</b>${left > 0 ? `${plural(left, 'week')} to go` : 'Fight night'}</h3>
     <button class="vs" data-do="foe">${faceBox(f, c().week, 'm')}<div><b>${esc(ringName(f))}</b><span>${flag(f.country)} ${recordText(f)}${f.ko ? `, ${f.ko} KO` : ''} · age ${ageOf(f, c().week)}</span><span>${fight.rounds} rounds · ${esc(fight.venue)}${fight.purse ? ` · ${brief(fight.purse)}` : ''}</span></div></button>
     ${left > 0 ? `<div class="weeks" role="img" aria-label="${plural(left, 'week')} left">${Array.from({ length: all }, (_, i) => `<i class="${i < all - left ? 'on' : ''}"></i>`).join('')}</div>` : ''}
     ${conditionFacts()}
@@ -138,7 +139,7 @@ function openOffer(i) {
     title: o.event,
     render: () => `<div class="vs">${faceBox(f, c().week, 'm')}<div><b>${esc(ringName(f))}</b><span>${flag(f.country)} ${NATIONS[f.country].name} · age ${ageOf(f, c().week)}</span><span>${recordText(f)}${f.ko ? `, ${f.ko} KO` : ''}${f.pro ? ` · ranked #${ranking(c().world, c().me).indexOf(f) + 1}` : ''}</span></div></div>
       <div class="facts"><div><b>${o.rounds}</b><span>Rounds</span></div><div><b>${plural(o.weeks, 'week')}</b><span>To prepare</span></div><div><b>${o.purse ? brief(o.purse) : 'None'}</b><span>Purse</span></div></div>
-      <div class="list"><div>${esc(o.venue)}</div><div>${{ Favourite: 'You’d be the favourite', Even: 'An even fight', Underdog: 'You’d be the underdog', 'Long shot': 'Almost nobody gives you a chance' }[oddsWord(f)]}. He’ll start with about ${camp.health} health.</div>${c().me.pro ? `<div class="muted">${POWER_NOTE[divisionOf(c().division).power]}</div>` : ''}${o.titles.length ? `<div>${TITLES[o.titles[0]]} title on the line</div>` : ''}</div>
+      <div class="list"><div>${esc(o.venue)}</div><div>${{ Favourite: 'You’d be the favourite', Even: 'An even fight', Underdog: 'You’d be the underdog', 'Long shot': 'Almost nobody gives you a chance' }[oddsWord(f)]}. He’ll start with about ${camp.health} health.</div>${c().me.pro ? `<div class="muted">${POWER_NOTE[divisionOf(c().division).power]}</div>` : ''}${o.titles.length ? `<div>${belt(o.titles[0])}${TITLES[o.titles[0]]} title on the line</div>` : ''}</div>
       ${filmHtml(f, c().scouted[f.id] || 0)}
       <button class="btn primary pinned" data-do="sign" ${banned ? 'disabled' : ''}>${banned ? `Medical break: ${plural(c().banned - c().week, 'week')}` : 'Sign the fight'}</button>`,
     on: { sign: () => { if (!sign(c(), o)) return; app.save(); closeSheet(); sfx.bell(); draw(); $('gym').querySelector('.scroll').scrollTop = 0; } }
@@ -148,7 +149,7 @@ function openOffer(i) {
 function openRanks() {
   const all = ranking(c().world, c().pro ? c().me : null), at = all.indexOf(c().me);
   const champ = f => beltsOf(c(), f.id).map(b => `${TITLES[b]} champion`).join(', ');
-  const row = (f, i) => `<button class="table-row ${f.id === ME ? 'you' : ''}" data-do="${f.id === ME ? '' : 'foe'}" data-v="${f.id}"><b class="tabular">${i + 1}</b><span>${flag(f.country)} ${esc(fullName(f))}<small>${champ(f) || (f.nick ? `“${esc(f.nick)}”` : `Age ${ageOf(f, c().week)}`)}</small></span><span class="tabular">${recordText(f)}</span></button>`;
+  const row = (f, i) => `<button class="table-row ${f.id === ME ? 'you' : ''}" data-do="${f.id === ME ? '' : 'foe'}" data-v="${f.id}"><b class="tabular">${i + 1}</b><span>${flag(f.country)} ${esc(fullName(f))}${beltsOf(c(), f.id).reverse().map(t => belt(t)).join('')}<small>${champ(f) || (f.nick ? `“${esc(f.nick)}”` : `Age ${ageOf(f, c().week)}`)}</small></span><span class="tabular">${recordText(f)}</span></button>`;
   const show = all.map((f, i) => [f, i]).filter(([, i]) => i < 15 || Math.abs(i - at) <= 3 && at >= 0);
   openSheet({
     title: divisionOf(c().division).name,
@@ -205,11 +206,11 @@ export const settingsOn = {
 function openMore() {
   openSheet({
     title: 'More',
-    render: () => `<div>${settingsHtml()}</div><button class="btn" data-do="rules">The rules</button>
+    render: () => `<div>${settingsHtml()}</div><button class="btn" data-do="saves">Saved game: move to another device</button><button class="btn" data-do="rules">The rules</button>
       ${c().pro && !c().retired && !c().fight ? '<button class="btn" data-do="retire">Retire from boxing</button>' : ''}
       <button class="btn danger" data-do="erase">Delete this career</button>`,
     on: {
-      ...settingsOn, rules: openRules,
+      ...settingsOn, rules: openRules, saves: openSaves,
       retire: () => confirm('Retire?', `You finish with ${recordText(c().me)}. There’s no comeback.`, 'Retire', () => { retire(c()); app.save(); draw(); }),
       erase: () => confirm('Delete this career?', `${fullName(c().me)} and everything he has done will be gone.`, 'Delete', () => { app.erase(); go.start(); })
     }

@@ -145,3 +145,13 @@ test('nobody on the offer list is gone, and every title offered is really there'
     }
   }
 });
+
+test('a week that changes nothing about you still counts', () => {
+  const c = make();
+  for (let i = 0; i < 40; i++) {
+    c.stamina = c.sharp = c.fatigue = 0;
+    const week = c.week;
+    assert.ok(spendWeek(c, 'rest').length);
+    assert.equal(c.week, week + 1);
+  }
+});

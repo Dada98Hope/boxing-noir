@@ -231,6 +231,7 @@ export function spendWeek(c, action, random = Math.random) {
     if (d) out.push(`${name} ${d > 0 ? '+' : '−'}${Math.abs(d)}`);
   }
   passWeek(c, random, out);
+  if (!out.length) out.push('A quiet week'); // an empty list means the week never happened
   return out;
 }
 
