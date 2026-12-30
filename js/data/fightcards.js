@@ -17,11 +17,10 @@ export const EFFECTS = {
   daze: n => `Lands: his next cover −${n}`, flush: n => `${n}% chance of 1.5× damage`, finish: n => `+${n} if he’s under 40 health`, risk: n => `If stopped, you take ${n}`,
   counter: n => `Stops it all: he takes ${n}`, tire: n => `He loses ${n} stamina`
 };
-/** The same, on a card that's his. */
-export const HIS_EFFECTS = {
-  drain: n => `Lands: you lose ${n} stamina`, pierce: n => `Ignores ${n} of your cover`, setup: n => `His next attack +${n}`,
-  daze: n => `Lands: your next cover −${n}`, flush: EFFECTS.flush, finish: n => `+${n} if you’re under 40 health`, risk: n => `If stopped, he takes ${n}`,
-  counter: n => `Stops it all: you take ${n}`, tire: n => `You lose ${n} stamina`
+/** In two words, for the small tiles. */
+export const TAGS = {
+  drain: n => `drains ${n}`, pierce: n => `pierces ${n}`, setup: n => `next +${n}`, daze: n => `dazes ${n}`, flush: n => `${n}% × 1.5`,
+  finish: n => `finish +${n}`, risk: n => `risky ${n}`, counter: n => `counter ${n}`, tire: n => `tires ${n}`
 };
 const ATTACK_PRICE = { drain: 0.3, pierce: 0.6, setup: 0.6, daze: 0.6, flush: 0.09, finish: 0.35, risk: -0.4 };
 const DEFENCE_PRICE = { counter: 0.7, tire: 0.6, setup: 1 };

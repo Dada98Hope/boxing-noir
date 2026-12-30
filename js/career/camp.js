@@ -1,5 +1,6 @@
 // The cards side of a camp: what you've learned, the deck you'll bring, and what film has shown of his.
-import { BASICS, coachPick, complete, deckFor, lessons } from '../engine/deck.js';
+import { cardOf } from '../data/fightcards.js';
+import { BASICS, HOLD, coachPick, complete, deckFor, lessons } from '../engine/deck.js';
 import { traitFor } from './world.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -12,16 +13,31 @@ export function foeCondition(f, short = false) {
 
 export const MOST_PICKS = 5;       // lessons you can save up
 export const FILM_CARDS = 6;       // of his 24 cards that one film session shows
-export const knownCards = c => [...BASICS, ...c.cards.learned];
+const START = 14;                 // of each side, so there is something to choose from the first day
+export const knownCards = c => c.cards.held;
+export const heldOf = (c, side) => c.cards.held.filter(id => cardOf(id).side === side);
 
-/** Where a career starts, or what an older one would have picked up by now. */
+/** Where a career starts, or what an older one keeps: its own deck, and the best of whatever else it knew. */
 export function firstCards(c, random = Math.random) {
-  c.cards = { learned: [], deck: null, picks: 0, offer: null };
-  const n = Math.min(45, Math.floor(c.week / 8) + c.history.length * 2);
-  for (let i = 0; i < n; i++) { const [id] = lessons(knownCards(c), foeCondition(c.me).level, random); if (id) c.cards.learned.push(id); }
+  const old = c.cards || {}, extra = [...(old.learned || [])], pool = () => [...new Set([...BASICS, ...extra])];
+  if (!c.cards) for (let n = Math.min(45, Math.floor(c.week / 8) + c.history.length * 2); n > 0; n--) { const [id] = lessons(pool(), foeCondition(c.me).level, random); if (id) extra.push(id); }
+  // Everybody starts with different plain ones.
+  const from = extra.length ? pool() : ['atk', 'def'].flatMap(side => BASICS.filter(id => cardOf(id).side === side).map(id => [random(), id]).sort((a, b) => a[0] - b[0]).slice(0, 20).map(x => x[1]));
+  const deck = old.deck ? complete(old.deck, pool()) : null, best = coachPick(from, [], extra.length ? HOLD : START);
+  const held = ['atk', 'def'].flatMap(side => [...new Set([...(deck?.[side] || []), ...best[side]])].slice(0, extra.length ? HOLD : START));
+  c.cards = { ...old, held, deck, picks: old.picks || 0, offer: old.offer?.filter(id => !held.includes(id)) || null };
+  delete c.cards.learned;
+  if (!c.cards.offer?.length) c.cards.offer = null;
+  offerCards(c, random);
 }
 
-/** A week of sparring teaches you something: one of three cards, yours to choose. */
+/** How likely a week of sparring is to teach you a card. A strength coach helps, as with the rest of sparring. */
+export const learnChance = c => 0.25 * (1 + c.staff.coach * 0.2);
+export function sparForCards(c, random = Math.random) {
+  if (random() < learnChance(c)) earnPick(c, random);
+}
+
+/** Something new: one of three cards, yours to choose. */
 export function earnPick(c, random = Math.random) {
   c.cards.picks = Math.min(MOST_PICKS, c.cards.picks + 1);
   offerCards(c, random);
@@ -30,13 +46,25 @@ function offerCards(c, random) {
   if (c.cards.picks && !c.cards.offer) c.cards.offer = lessons(knownCards(c), foeCondition(c.me).level, random); // kept, so looking twice changes nothing
   if (!c.cards.offer?.length) Object.assign(c.cards, { offer: null, picks: 0 }); // he knows everything
 }
-export function learnCard(c, id, random = Math.random) {
+/** Does learning this mean letting go of another? */
+export const isFull = (c, id) => heldOf(c, cardOf(id).side).length >= HOLD;
+/** Keep a card. With no room left, `out` is the one to forget, and the new one takes its place in the deck too. */
+export function learnCard(c, id, out = null, random = Math.random) {
   if (!c.cards.offer?.includes(id)) return false;
-  c.cards.learned.push(id);
+  const { held, deck } = c.cards, { side } = cardOf(id);
+  if (isFull(c, id)) {
+    if (!held.includes(out) || cardOf(out).side !== side) return false;
+    held.splice(held.indexOf(out), 1, id);
+    if (deck?.[side].includes(out)) deck[side].splice(deck[side].indexOf(out), 1, id);
+  } else held.push(id);
+  passLesson(c, random);
+  return true;
+}
+/** On to the next lesson, whether you learned something or not. */
+export function passLesson(c, random = Math.random) {
   c.cards.picks--;
   c.cards.offer = null;
   offerCards(c, random);
-  return true;
 }
 
 /** His deck. Once you've signed to fight him it no longer changes. */
@@ -51,11 +79,11 @@ export const seenCards = (c, f) => foeDeck(c, f).order.slice(0, (c.scouted[f.id]
 export function myDeck(c, foe = null) {
   return c.cards.deck ? complete(c.cards.deck, knownCards(c)) : coachPick(knownCards(c), foe ? seenCards(c, foe) : []);
 }
-/** Take a card out, or put it in if there's room. */
-export function toggleCard(c, id, side, room, foe = null) {
-  const deck = c.cards.deck ||= myDeck(c, foe), list = deck[side], at = list.indexOf(id);
-  if (at >= 0) list.splice(at, 1);
-  else if (list.length < room && knownCards(c).includes(id)) list.push(id);
-  else return false;
+/** Two cards change places, one from the deck and one you had to spare. */
+export function swapCards(c, a, b, foe = null) {
+  const { side } = cardOf(a), deck = myDeck(c, foe), list = deck[side], [out, into] = list.includes(a) ? [a, b] : [b, a];
+  if (!list.includes(out) || list.includes(into) || !heldOf(c, side).includes(into)) return false;
+  list.splice(list.indexOf(out), 1, into);
+  c.cards.deck = deck;
   return true;
 }

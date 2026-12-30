@@ -2,6 +2,15 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '2.1.2', date: '2026-12-30', title: 'Travel light',
+    changes: [
+      'You now hold at most 16 attacks and 16 defences: 12 of each in your deck and up to 4 to spare. When you’re full, a new card replaces an old one.',
+      'If you already had a career, it keeps its own deck and the best of its other cards.',
+      'The deck screen is much simpler: small cards, your deck on top and the spare ones below. Tap a card to see what it does and swap it. You can sort them by type, stamina or damage.',
+      'New cards are something special now: a week of sparring has a 25% chance to teach you one. A better strength coach raises it, up to 40%.'
+    ]
+  },
+  {
     version: '2.1.1', date: '2026-12-30', title: 'Heavy legs',
     changes: [
       'In card fights every break gives back a little less stamina than the one before, so the last rounds of a long fight really hurt.',

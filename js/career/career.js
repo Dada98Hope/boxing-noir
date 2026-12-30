@@ -7,7 +7,7 @@ import { windOf } from '../engine/deck.js';
 import { createCards } from '../engine/cardfight.js';
 import { feints, habitPull } from '../engine/boxbot.js';
 import { ANSWER, CRAFT, MOVES, MOVE_NAMES, habitText, planText } from '../data/ringcraft.js';
-import { earnPick, firstCards, foeCondition, foeDeck, myDeck } from './camp.js';
+import { firstCards, foeCondition, foeDeck, myDeck, sparForCards } from './camp.js';
 import { ME, ORGS, TITLES, YEAR, ageOf, byId, createWorld, crown, eligible, expected, foundOrgs, fullName, idOf, isUndisputed, isWorld, logFight, news, openReign, orgsIn, ranking, titleWords, worldBelts, rested, roundsFor, sendHome, seqOf, traitFor, vacate, worldWeek } from './world.js';
 
 export { foeCondition };
@@ -240,7 +240,7 @@ export function spendWeek(c, action, random = Math.random) {
   c.sharp -= 2.5;
   c.fatigue -= 6;
   if (action === 'road') { c.stamina += gain(19, c.stamina, topStamina(c)); c.fatigue += 17; }
-  if (action === 'spar') { c.sharp += gain(23, c.sharp, 100); c.fatigue += 21; earnPick(c, random); }
+  if (action === 'spar') { c.sharp += gain(23, c.sharp, 100); c.fatigue += 21; sparForCards(c, random); }
   if (action === 'rest') c.fatigue -= 32;
   if (action === 'work') { c.money += JOB_PAY; c.fatigue += 12; out.push(`Earned $${JOB_PAY}`); }
   if (action === 'film') {
@@ -466,11 +466,11 @@ export function upgrade(c, random = Math.random) {
   if (!c.world.past) givePast(c, random);
   if ('world' in c.world.champs) splitTitle(c);
   if (pokerLeft(c)) endPoker(c);
-  if (!c.cards) firstCards(c, random);
+  if (!c.cards?.held) firstCards(c, random);
   return c;
 }
 /** Whether a career still has to be brought up to date. */
-export const outdated = c => !c.world.past || 'world' in c.world.champs || pokerLeft(c) || !c.cards;
+export const outdated = c => !c.world.past || 'world' in c.world.champs || pokerLeft(c) || !c.cards?.held;
 
 const STYLES = ['box', 'cards'];
 /** Fights were poker once. One that was under way starts again as boxing; one that was already over still counts. */
