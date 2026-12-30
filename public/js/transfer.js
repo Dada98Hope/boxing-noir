@@ -1,6 +1,7 @@
 // Moving a career to another device: one sealed, compressed line of text, as a
 // file or a code. No DOM here. A save is checked before anything is replaced.
 import { upgrade } from './career/career.js';
+import { isGreat } from './career/greats.js';
 import { goats } from './career/legacy.js';
 import { byId, ranking } from './career/world.js';
 import { NATIONS } from './data/nations.js';
@@ -49,8 +50,9 @@ function unpackLog(cols) {
   return out;
 }
 
-export async function exportCode(c) {
-  const { past } = c.world, slim = { ...c, world: { ...c.world, past: { ...past, fights: packLog(past.fights) } } };
+/** `greats` are the fighters you retired before this one; they travel along. */
+export async function exportCode(c, greats = []) {
+  const { past } = c.world, slim = { ...c, greats, world: { ...c.world, past: { ...past, fights: packLog(past.fights) } } };
   const body = toB64(await pipe(new TextEncoder().encode(JSON.stringify(slim)), new CompressionStream('deflate-raw')));
   return `${PREFIX}${body}.${seal(body)}`;
 }
@@ -75,13 +77,13 @@ function check(c) {
 
 /**
  * Read a code or file without changing anything. `now` is the career on this device, if any.
- * @returns {Promise<{error: 'unreadable'|'older'|'same'} | {career: object}>}
+ * @returns {Promise<{error: 'unreadable'|'older'|'same'} | {career: object, greats: object[]}>}
  */
 export async function inspect(text, now = null) {
   try {
     const m = /^PBE1:([A-Za-z0-9+/=]+)\.(\w+)$/.exec(text.replace(/\s+/g, ''));
     if (!m || seal(m[1]) !== m[2]) return { error: 'unreadable' };
-    const c = plain(JSON.parse(new TextDecoder().decode(await pipe(fromB64(m[1]), new DecompressionStream('deflate-raw')))));
+    const { greats, ...c } = plain(JSON.parse(new TextDecoder().decode(await pipe(fromB64(m[1]), new DecompressionStream('deflate-raw')))));
     c.world.past.fights = unpackLog(c.world.past.fights);
     upgrade(c);
     check(c);
@@ -89,6 +91,6 @@ export async function inspect(text, now = null) {
       if ((c.rev || 0) < (now.rev || 0)) return { error: 'older' };
       if ((c.rev || 0) === (now.rev || 0)) return { error: 'same' };
     }
-    return { career: c };
+    return { career: c, greats: Array.isArray(greats) ? greats.filter(isGreat) : [] };
   } catch { return { error: 'unreadable' }; }
 }

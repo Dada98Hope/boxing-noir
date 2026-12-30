@@ -7,6 +7,7 @@ import { NATIONS } from '../data/nations.js';
 import { FEATURES, face, randomLook } from './face.js';
 import { $, ICON, esc, flag, toast } from './dom.js';
 import { openGym, openRules } from './gym.js';
+import { openGreats } from './books.js';
 import { openSaves } from './saves.js';
 import { sfx } from './sfx.js';
 
@@ -16,7 +17,7 @@ export function openStart() {
   $('gym').hidden = $('ring').hidden = true;
   $('start').hidden = false;
   $('start').innerHTML = `<div class="scroll"><div class="brand"><h1>Poke-Box-Er</h1><p>Your chips are your health. Start at sixteen, win the world title at the card table.</p></div>
-    <button class="btn primary" data-do="new">New career</button><button class="btn" data-do="saves">Load a save</button><button class="btn" data-do="rules">The rules</button></div>`;
+    <button class="btn primary" data-do="new">New career</button><button class="btn" data-do="greats">Your greatest fighters</button><button class="btn" data-do="saves">Load a save</button><button class="btn" data-do="rules">The rules</button></div>`;
 }
 
 function openForm() {
@@ -43,7 +44,7 @@ function drawFace() {
 }
 
 const DO = {
-  new: openForm, rules: openRules, saves: openSaves, back: openStart,
+  new: openForm, rules: openRules, saves: openSaves, greats: openGreats, back: openStart,
   roll: () => { draft.look = randomLook(draft.country, 16); drawFace(); },
   turn: v => { const [key, by] = v.split(':'), { n } = FEATURES.find(x => x.key === key); draft.look[key] = (draft.look[key] + Number(by) + n) % n; drawFace(); }
 };

@@ -12,5 +12,6 @@ No dependencies; needs Node only for the server and tests. The career is saved i
 - `public/js/career/` the weeks, offers, titles, and the division living its own life, starting 75 to 110 years before you
 - `public/js/career/legacy.js` the history books: records, yearbooks and the GOAT formula, all added up from a log of every professional bout
 - `public/js/data/nations.js` names, towns and halls for 28 countries
+- `public/js/career/greats.js` the fighters you have retired, kept after their careers are gone
 - `public/js/transfer.js` moving a career to another device as a file or a code
 - `public/js/ui/` the gym and the ring

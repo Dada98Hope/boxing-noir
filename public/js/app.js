@@ -2,8 +2,9 @@
 // the app in the middle of a hand brings you back to the same hand.
 // The division's past is big and changes once a week at most, so it has a slot of its own.
 import { upgrade } from './career/career.js';
+import { addGreats, biography, isGreat } from './career/greats.js';
 
-const SAVE = 'poke-box-er', PAST = 'poke-box-er:past', PREFS = 'poke-box-er:prefs';
+const SAVE = 'poke-box-er', PAST = 'poke-box-er:past', PREFS = 'poke-box-er:prefs', GREATS = 'poke-box-er:greats';
 
 const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 let warned = false;
@@ -28,12 +29,23 @@ function load() {
 
 export const SPEEDS = [0.7, 1, 1.5, 2.5];
 
+const kept = read(GREATS);
+
 export const app = {
+  /** Biographies of the fighters you have retired. They stay when a career is deleted or replaced. */
+  greats: Array.isArray(kept) ? kept.filter(isGreat) : [],
   career: load(),
   cfg: { sound: true, speed: 1, deck: '2color', chat: true, ...read(PREFS) },
   onSaveFail: () => {},
+  keep(more) {
+    const next = addGreats(app.greats, more);
+    if (next.length === app.greats.length) return;
+    app.greats = next;
+    write(GREATS, next);
+  },
   save() {
     const c = app.career;
+    if (c?.retired) app.keep([biography(c)]);
     if (c) c.rev = (c.rev || 0) + 1; // so an old save is never mistaken for a newer one
     if (c && stamp(c) !== written) { write(PAST, { id: c.id, past: c.world.past }); written = stamp(c); }
     write(SAVE, c && { ...c, world: { ...c.world, past: undefined } });
@@ -61,4 +73,5 @@ export const app = {
     document.documentElement.style.setProperty('--anim-scale', Math.min(1.5, app.pace()));
   }
 };
+if (app.career?.retired) app.keep([biography(app.career)]); // retired before this list existed
 if (upgraded) app.save(); // a past is made up once, then it stays
