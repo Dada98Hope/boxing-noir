@@ -1,12 +1,17 @@
 // The title screen and the form for a new fighter.
 import { app } from '../app.js';
-import { createCareer } from '../career/career.js';
+import { age, createCareer, yearOf } from '../career/career.js';
 import { firstYear } from '../career/legacy.js';
+import { fullName, fullRecord } from '../career/world.js';
+import { VERSION } from '../data/changelog.js';
 import { DIVISIONS, POWER_NOTE, divisionOf } from '../data/divisions.js';
 import { NATIONS } from '../data/nations.js';
 import { FEATURES, face, randomLook } from './face.js';
-import { $, ICON, esc, flag, toast } from './dom.js';
-import { openGym, openRules } from './gym.js';
+import { $, ICON, esc, faceBox, flag, toast } from './dom.js';
+import { openChangelog } from './changelog.js';
+import { confirm, openGym, openRules } from './gym.js';
+import { openRing } from './ring.js';
+import { openSettings } from './settings.js';
 import { openGreats } from './books.js';
 import { openSaves } from './saves.js';
 import { sfx } from './sfx.js';
@@ -17,10 +22,26 @@ export function openStart() {
   $('gym').hidden = $('ring').hidden = true;
   $('start').hidden = false;
   $('start').innerHTML = `<div class="scroll"><div class="brand"><h1>Poke-Box-Er</h1><p>Your chips are your health. Start at sixteen, win the world title at the card table.</p></div>
-    <button class="btn primary" data-do="new">New career</button><button class="btn" data-do="greats">Your greatest fighters</button><button class="btn" data-do="saves">Load a save</button><button class="btn" data-do="rules">The rules</button></div>`;
+    ${app.career ? resume(app.career) : ''}<button class="btn ${app.career ? '' : 'primary'}" data-do="new">New career</button><button class="btn" data-do="greats">Your greatest fighters</button><button class="btn" data-do="saves">${app.career ? 'Saved game' : 'Load a save'}</button>
+    <div class="two"><button class="btn" data-do="settings">Settings</button><button class="btn" data-do="rules">The rules</button></div>
+    <button class="version tabular" data-do="changelog">Version ${VERSION} · What’s new</button></div>`;
 }
 
-function openForm() {
+const resume = c => `<button class="resume" data-do="continue">${faceBox(c.me, c.week, 'm')}<span><small>${c.bout ? 'Back to the fight' : c.retired ? 'Look back on' : 'Continue career'}</small><b>${esc(fullName(c.me))}</b><small class="tabular">${fullRecord(c.me)} · ${c.retired ? 'retired' : `age ${age(c)}`} · ${yearOf(c.week)}</small></span>${ICON.next}</button>`;
+
+/** Into the saved career: the ring if a fight is on, else the gym. */
+export const resumeCareer = () => (app.career.bout ? openRing() : openGym());
+
+/** Nothing is replaced until the new fighter walks into the gym. */
+function startOver() {
+  const c = app.career;
+  if (!c || c.retired) return openForm();
+  confirm('Start a new career?', `There’s only one career on a device. ${fullName(c.me)} and everything he has done will be gone once your new fighter enters the gym. Save him as a file first if you want to keep him.`, 'New career', openForm);
+}
+
+export function openForm() {
+  $('gym').hidden = $('ring').hidden = true;
+  $('start').hidden = false;
   const region = navigator.language.split('-')[1]?.toUpperCase(), lang = { cs: 'CZ', sk: 'SK', de: 'DE', fr: 'FR', pl: 'PL', es: 'ES', it: 'IT', uk: 'UA', ja: 'JP' }[navigator.language.slice(0, 2)];
   const country = NATIONS[region] ? region : lang || 'GB';
   draft = { first: '', last: '', nick: '', country, division: 'welter', look: randomLook(country, 16) };
@@ -44,7 +65,7 @@ function drawFace() {
 }
 
 const DO = {
-  new: openForm, rules: openRules, saves: openSaves, greats: openGreats, back: openStart,
+  new: startOver, continue: resumeCareer, settings: () => openSettings(), changelog: openChangelog, rules: openRules, saves: openSaves, greats: openGreats, back: openStart,
   roll: () => { draft.look = randomLook(draft.country, 16); drawFace(); },
   turn: v => { const [key, by] = v.split(':'), { n } = FEATURES.find(x => x.key === key); draft.look[key] = (draft.look[key] + Number(by) + n) % n; drawFace(); }
 };

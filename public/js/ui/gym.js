@@ -1,5 +1,5 @@
 // Between fights: your week, the phone, the rankings and the people around you.
-import { app, SPEEDS } from '../app.js';
+import { app } from '../app.js';
 import {
   CUPS, JOB_PAY, LIVING, STAFF, age, beltsOf, canDo, canTurnPro, condition, cupsAhead, dateText, enterCup, foeCondition, foeOf, hire, isFightWeek, openBout,
   SHOT_STREAK, rankOf, retire, scoutReport, sign, spendWeek, turnPro, wages, yearOf
@@ -10,10 +10,12 @@ import { NATIONS } from '../data/nations.js';
 import { filmHtml, openFighter, openGoats, openHistory, openGreats } from './books.js';
 import { openSaves } from './saves.js';
 import { $, ICON, belt, beltRow, brief, cash, esc, faceBox, flag, plural, ringName, toast } from './dom.js';
+import { openChangelog } from './changelog.js';
+import { openSettings } from './settings.js';
 import { closeSheet, openSheet, refreshSheet } from './sheet.js';
 import { sfx } from './sfx.js';
 
-let go = {}; // { fight, start }
+let go = {}; // { fight, start, fresh }
 const c = () => app.career;
 export const initGym = handlers => { go = handlers; };
 
@@ -34,12 +36,13 @@ function draw() {
   const { me } = c(), rank = rankOf(c()), belts = beltsOf(c());
   const status = c().retired ? 'Retired' : c().pro ? `Ranked #${rank}` : 'Amateur';
   $('gym').innerHTML = `<div class="scroll">
+    <div class="topbar"><button class="out" data-do="menu">${ICON.back}Main menu</button><button class="icon-btn" data-do="settings" aria-label="Settings">${ICON.settings}</button></div>
     <header class="me">${faceBox(me, c().week, 'm', { health: 100 - c().fatigue * 0.3, guard: false })}
       <div class="about"><h2>${esc(fullName(me))}</h2><p>${me.nick ? `“${esc(me.nick)}” · ` : ''}${status}</p><p>${fullRecord(me)} · age ${age(c())}</p></div>
       <div class="money"><b class="tabular">${brief(c().money)}</b><span>${c().pro || wages(c()) ? `−${cash(wages(c()) + (c().pro ? LIVING : 0))}/wk` : 'Money'}</span></div></header>
     ${beltRow([...belts].reverse())}
     ${c().retired ? retiredBox() : `${mainBox()}${weekBox()}`}
-    <nav class="nav">${[['ranks', ICON.stats, 'Rankings'], ['goats', ICON.crown, 'GOATs'], ['history', ICON.book, 'History'], ['record', ICON.trophy, 'Record'], ['team', ICON.people, 'Team'], ['settings', ICON.settings, 'More']].map(([d, i, n]) => `<button class="btn" data-do="${d}">${i}${n}</button>`).join('')}</nav>
+    <nav class="nav">${[['ranks', ICON.stats, 'Rankings'], ['goats', ICON.crown, 'GOATs'], ['history', ICON.book, 'History'], ['record', ICON.trophy, 'Record'], ['team', ICON.people, 'Team'], ['more', ICON.menu, 'More']].map(([d, i, n]) => `<button class="btn" data-do="${d}">${i}${n}</button>`).join('')}</nav>
     ${c().world.news.length ? `<p class="news-line">${esc(c().world.news[0].text)}</p>` : ''}
   </div>`;
   $('gym').querySelector('.scroll').scrollTop = top;
@@ -111,8 +114,8 @@ const ACT = {
     on: { yes: () => { const bonus = turnPro(c()); app.save(); closeSheet(); sfx.bell(3); toast(`Professional. Signing bonus ${cash(bonus)}`); draw(); } }
   }),
   walk: () => { openBout(c()); app.save(); go.fight(true); },
-  goats: openGoats, greats: openGreats, history: openHistory, ranks: openRanks, record: openRecord, team: openTeam, settings: openMore,
-  again: () => { app.erase(); go.start(); }
+  goats: openGoats, greats: openGreats, history: openHistory, ranks: openRanks, record: openRecord, team: openTeam, more: openMore, settings: () => openSettings(), menu: () => go.start(),
+  again: () => go.fresh()
 };
 for (const id of ['road', 'spar', 'film', 'rest', 'work']) ACT[id] = () => {
   const out = spendWeek(c(), id);
@@ -192,25 +195,14 @@ const RULES = `<div class="list">
   <div><b>Title shots go to fighters on a run.</b> Win ${SHOT_STREAK.nat} in a row for a national shot, ${SHOT_STREAK.cont} for a continental or world one, and be ranked high enough.</div></div>`;
 export const openRules = () => openSheet({ title: 'The rules', render: () => RULES });
 
-export const settingsHtml = () => `
-  <button class="toggle" role="switch" data-do="set" data-v="sound" aria-checked="${app.cfg.sound}"><span><b>Sound</b></span><i></i></button>
-  <button class="toggle" role="switch" data-do="set" data-v="chat" aria-checked="${app.cfg.chat}"><span><b>Trash talk</b></span><i></i></button>
-  <button class="toggle" role="switch" data-do="deck" aria-checked="${app.cfg.deck === '4color'}"><span><b>Four-colour cards</b><small>Diamonds blue, clubs green</small></span><i></i></button>
-  <div class="group"><h3>Fight speed</h3><div class="seg">${SPEEDS.map(s => `<button data-do="speed" data-v="${s}" aria-pressed="${app.cfg.speed === s}">${s}×</button>`).join('')}</div></div>`;
-export const settingsOn = {
-  set: k => { app.set({ [k]: !app.cfg[k] }); refreshSheet(); },
-  deck: () => { app.set({ deck: app.cfg.deck === '4color' ? '2color' : '4color' }); refreshSheet(); },
-  speed: v => { app.set({ speed: Number(v) }); refreshSheet(); }
-};
-
 function openMore() {
   openSheet({
     title: 'More',
-    render: () => `<div>${settingsHtml()}</div><button class="btn" data-do="greats">Your greatest fighters</button><button class="btn" data-do="saves">Saved game: move to another device</button><button class="btn" data-do="rules">The rules</button>
+    render: () => `<button class="btn" data-do="settings">Settings</button><button class="btn" data-do="greats">Your greatest fighters</button><button class="btn" data-do="saves">Saved game: move to another device</button><button class="btn" data-do="rules">The rules</button><button class="btn" data-do="news">What’s new</button>
       ${c().pro && !c().retired && !c().fight ? '<button class="btn" data-do="retire">Retire from boxing</button>' : ''}
       <button class="btn danger" data-do="erase">Delete this career</button>`,
     on: {
-      ...settingsOn, rules: openRules, saves: openSaves, greats: openGreats,
+      settings: () => openSettings({ back: openMore }), news: openChangelog, rules: openRules, saves: openSaves, greats: openGreats,
       retire: () => confirm('Retire?', `You finish with ${fullRecord(c().me)}. There’s no comeback.`, 'Retire', () => { retire(c()); app.save(); draw(); }),
       erase: () => confirm('Delete this career?', c().retired && app.greats.some(g => g.id === c().id) ? `The world he boxed in will be gone. ${fullName(c().me)} stays among your greatest fighters.` : `${fullName(c().me)} and everything he has done will be gone. Only retired fighters are kept among your greatest.`, 'Delete', () => { app.erase(); go.start(); })
     }

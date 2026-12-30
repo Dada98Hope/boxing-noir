@@ -63,3 +63,11 @@ label.labelled .field { margin-top: 5px; }
 .seg.tight button { font-size: 13px; min-width: 0; }
 .sheet-head.has-back { padding-left: 4px; justify-content: flex-start; }
 .sheet-head.has-back h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choices.themes { grid-template-columns: repeat(3, 1fr); }
+.choices.themes .choice { padding: 9px 10px; min-height: 64px; }
+.choices.themes .choice b { font-size: 13px; line-height: 1.2; }
+.pill { padding: 3px 11px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 700; }
+.release + .release { border-top: 1px solid var(--border); padding-top: 16px; }
+.release h3 { margin: 0; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.release .muted { font-size: 13px; }
+.release ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; line-height: 1.4; }

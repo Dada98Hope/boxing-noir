@@ -1,4 +1,5 @@
 #gym, #start { background: var(--bg-grad); }
+#start { isolation: isolate; }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: calc(var(--safe-t) + 14px) 16px calc(var(--safe-b) + 20px); }
 .scroll > * { flex-shrink: 0; }
 .face.s { --size: 46px; } .face.m { --size: 64px; } .face.l { --size: 118px; }
@@ -14,6 +15,18 @@
 select.field { appearance: none; -webkit-appearance: none; font: 500 16px var(--font-main); color: var(--text-1); background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A3A8B3' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") right 12px center / 18px no-repeat; padding-right: 36px; }
 .hint { font-size: 13.5px; color: var(--text-2); margin: 0; }
 
+/* Along the top of the career: out to the main menu, and the settings. */
+.topbar { display: flex; align-items: center; justify-content: space-between; margin: -8px -10px -12px; }
+.topbar .out { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px 0 6px; font-size: 14.5px; font-weight: 700; color: var(--text-2); }
+.topbar .out svg { width: 20px; height: 20px; }
+.topbar .icon-btn { color: var(--text-2); }
+.resume { display: flex; align-items: center; gap: 13px; width: 100%; padding: 12px 14px; border-radius: 20px; text-align: left; background: var(--surface); border: 1px solid var(--accent); }
+.resume > span { flex: 1; min-width: 0; }
+.resume b { display: block; font-size: 17px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resume small { display: block; font-size: 13.5px; color: var(--text-2); }
+.resume > svg { flex: none; width: 21px; height: 21px; }
+.version { align-self: center; min-height: 44px; padding: 0 16px; font-size: 13px; color: var(--text-2); }
+
 .me { display: flex; align-items: center; gap: 12px; }
 .me > .about { flex: 1; min-width: 0; }
 .me h2 { margin: 0; font-size: 19px; font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -25,6 +38,7 @@ select.field { appearance: none; -webkit-appearance: none; font: 500 16px var(--
 .belt-pic { display: inline-block; width: 31px; height: 13px; margin-right: 5px; vertical-align: -2px; stroke-width: 1; }
 .belt-pic.big { width: 144px; height: 60px; margin: 0; }
 .nat { --belt: #5DC792; } .cont { --belt: #86B2FF; } .world { --belt: var(--gold); }
+[data-tone="light"] .nat { --belt: #1B7347; } [data-tone="light"] .cont { --belt: #2A57B0; }
 .belt { display: inline-flex; align-items: center; padding: 4px 8px 4px 6px; border-radius: 999px; white-space: nowrap; background: color-mix(in srgb, var(--belt) 13%, var(--surface)); border: 1px solid color-mix(in srgb, var(--belt) 55%, transparent); color: var(--belt); font-size: 12.5px; font-weight: 800; }
 .belt .belt-pic { margin-right: 4px; }
 .won { margin-right: 9px; white-space: nowrap; } .won .belt-pic { margin-right: 3px; }

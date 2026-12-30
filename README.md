@@ -15,3 +15,5 @@ No dependencies; needs Node only for the server and tests. The career is saved i
 - `public/js/career/greats.js` the fighters you have retired, kept after their careers are gone
 - `public/js/transfer.js` moving a career to another device as a file or a code
 - `public/js/ui/` the gym and the ring
+- `public/js/data/changelog.js` the version and What's new; add an entry and set the same version in `package.json` for every release
+- `public/js/prefs.js` the settings and their allowed values; themes are in `css/themes.css`, card faces and backs in `css/cards.css` and `cards/` (all from Poker Noir)
