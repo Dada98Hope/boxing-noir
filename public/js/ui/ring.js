@@ -584,7 +584,7 @@ async function finish(id) {
       ${out.won.length ? `<div class="new-belt ${out.won[0]}"><div class="pics">${out.won.map(b => belt(b, 'big')).join('')}</div><b>${out.undisputed ? 'Undisputed world champion' : `New ${andList(out.won.map(b => (TITLES[b] === TITLES[b].toUpperCase() ? TITLES[b] : TITLES[b].toLowerCase())))} champion`}</b></div>` : ''}
       ${out.lost.length ? `<div class="message">${beltPics(out.lost)}You lost the ${titleWords(out.lost)}.</div>` : ''}
       ${medal ? `<div class="message">${medal} at the ${out.cup}</div>` : out.next ? `<div class="message">Through to the ${out.next.toLowerCase()}, next week.</div>` : out.cup ? `<div class="message">Out of the ${out.cup}.</div>` : ''}
-      ${out.banned ? `<div class="message">Doctor’s orders: no fights or sparring for ${plural(out.banned, 'week')}.</div>` : ''}
+      ${out.banned ? `<div class="message">Doctor’s orders: no fights for ${plural(out.layoff, 'week')}, and no sparring for ${plural(out.banned, 'week')}.</div>` : out.layoff ? `<p class="hint">You’re off for ${plural(out.layoff, 'week')}. You can sign the next fight and train for it meanwhile.</p>` : ''}
       <div class="facts"><div><b>${c().me.w}–${c().me.l}${c().me.d ? `–${c().me.d}` : ''}</b><span>Record, ${c().me.ko} KO</span></div><div><b>${out.purse ? brief(out.purse) : '–'}</b><span>Purse</span></div><div><b>${c().pro ? `#${out.rank} ${moved(out.rankBefore - out.rank)}` : signed(out.pts - out.ptsBefore)}</b><span>${c().pro ? (out.rankBefore !== out.rank ? `Ranking, was #${out.rankBefore}` : 'Ranking') : 'Rating'}</span></div></div>
       ${t.cards.length ? card : ''}
       <button class="btn primary pinned" data-do="home">Back to the gym</button>`,

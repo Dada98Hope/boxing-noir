@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCareer, spendWeek, sign, isFightWeek, openBout, closeBout, canTurnPro, turnPro, age, cupsAhead, enterCup, canDo, rankOf, beltsOf, hire, scoutReport, refreshOffers, retire, wages, winStreak, redCorner, movedOf, upgrade } from '../public/js/career/career.js';
-import { ME, ORGS, byId, isWorld, ranking, worldBelts } from '../public/js/career/world.js';
+import { createCareer, spendWeek, sign, isFightWeek, openBout, closeBout, canTurnPro, turnPro, age, cupsAhead, enterCup, canDo, rankOf, beltsOf, hire, scoutReport, refreshOffers, retire, wages, winStreak, redCorner, movedOf, upgrade, layoffOf } from '../public/js/career/career.js';
+import { ME, ORGS, byId, crown, isWorld, ranking, worldBelts } from '../public/js/career/world.js';
 
 const make = () => createCareer({ first: 'Jan', last: 'Novak', nick: 'Test', country: 'CZ', division: 'welter', look: {} });
 /** Decide a bout without playing it. */
@@ -10,7 +10,7 @@ const finish = (c, winner, method = 'Decision') => {
   t.outcome = { winner, method, round: method === 'KO' ? 1 : t.rounds, hand: 1, totals: [30, 27] };
   return closeBout(c);
 };
-const camp = c => { let i = 0; while (!isFightWeek(c)) spendWeek(c, ['road', 'spar', 'rest'][i++ % 3]); };
+const camp = c => { let i = 0; assert.ok(c.fight); while (!isFightWeek(c)) spendWeek(c, ['road', 'spar', 'rest'][i++ % 3]); };
 
 test('you start at 16 as an amateur with fights on offer', () => {
   const c = make();
@@ -39,10 +39,13 @@ test('a knockout loss keeps you out for a while', () => {
   sign(c, { ...c.offers[0], weeks: 1 });
   camp(c);
   finish(c, 1, 'KO');
-  assert.equal(sign(c, c.offers[0]), false);
+  assert.equal(sign(c, { ...c.offers[0], weeks: 10 }), false); // amateurs too
   assert.equal(canDo(c, 'spar'), false);
   for (let i = 0; i < 4; i++) spendWeek(c, 'rest');
-  assert.equal(sign(c, c.offers[0]), true);
+  assert.equal(canDo(c, 'spar'), true);
+  assert.equal(sign(c, { ...c.offers[0], weeks: 6 }), false);
+  for (let i = 0; i < 10; i++) spendWeek(c, 'rest');
+  assert.equal(sign(c, { ...c.offers[0], weeks: 1 }), true);
 });
 
 test('championships: win three bouts for gold, and it opens the next one', () => {
@@ -162,10 +165,9 @@ test('an opponent has had his rest by fight night, and rests after it', () => {
   const c = make();
   for (let i = 0; i < 400 && !c.retired; i++) {
     c.money = 1000;
-    c.banned = 0;
     if (canTurnPro(c)) turnPro(c);
     assert.ok(c.offers.length);
-    for (const o of c.offers) assert.ok(!(byId(c.world, o.foe).free > c.week + o.weeks) && o.weeks > 0);
+    for (const o of c.offers) assert.ok(!(byId(c.world, o.foe).free > c.week + o.weeks) && o.weeks > 0 && o.weeks >= layoffOf(c));
     if (i % 4 === 0) {
       const { foe, weeks } = c.offers[0];
       sign(c, c.offers[0]);
@@ -250,6 +252,7 @@ test('champions meet for each other\'s belts, up to all four', () => {
   assert.deepEqual([out.won, out.undisputed], [['wbo'], false]);
   assert.deepEqual(c.reigns.map(r => r.defences), [1, 1, 0]);
   c.offers = [];
+  c.me.free = 0;
   sign(c, { ...o, foe: w.champs.ibf, titles: [...ORGS], weeks: 1 });
   camp(c);
   out = finish(c, 0);
@@ -279,4 +282,31 @@ test('the one world title of an older career becomes four belts in the same hand
     assert.equal(out.won.length, mine ? 0 : 4);
     assert.equal(worldBelts(w, ME).length, 4);
   }
+});
+
+test('you rest too: 4 weeks after a decision, 11 after being stopped, longer as a champion', () => {
+  const night = (outcome, belts = []) => {
+    const c = make();
+    c.pro = c.me.pro = true;
+    c.world.champs.nat = null;
+    for (const t of belts) { crown(c.world, t, ME, 0); c.reigns.push({ title: t, from: 0, to: null, defences: 0 }); }
+    c.fight = { foe: ranking(c.world)[30].id, rounds: 8, weeks: 1, week: 0, signed: 0, purse: 1, venue: 'x', event: 'x', titles: belts };
+    openBout(c).outcome = { round: 8, hand: 6, totals: [77, 75], ...outcome };
+    return [c, closeBout(c)];
+  };
+  for (const winner of [0, 1, -1]) {
+    const [c, out] = night({ winner, method: winner < 0 ? 'Draw' : 'Decision' });
+    assert.equal(out.layoff, 4);
+    assert.equal(layoffOf(c), 4);
+    assert.ok(c.offers.length && c.offers.every(o => o.weeks >= 4));
+    assert.equal(sign(c, { ...c.offers[0], weeks: 3 }), false);
+    assert.equal(sign(c, c.offers[0]), true); // the lay-off is the camp
+  }
+  for (const method of ['KO', 'Retired']) {
+    const [c, out] = night({ winner: 1, method });
+    assert.ok(out.layoff >= 11 && out.layoff <= 14);
+    assert.ok(c.offers.every(o => o.weeks >= 11) && !canDo(c, 'spar'));
+  }
+  const champs = Array.from({ length: 25 }, () => night({ winner: 0, method: 'Decision' }, ['wba'])[1].layoff);
+  assert.ok(champs.every(n => n >= 4 && n <= 12) && champs.filter(n => n >= 8).length > 10, champs.join());
 });

@@ -9,6 +9,7 @@ import { FEATURES, face, lookOf } from '../public/js/ui/face.js';
 const make = () => createCareer({ first: 'Jan', last: 'Novak', nick: 'Test', country: 'CZ', division: 'welter', look: {} });
 const c = make();
 const proFight = (career, winner, title = null) => {
+  career.me.free = 0; // no lay-offs here
   sign(career, { ...career.offers.at(-1), weeks: 1, titles: title ? Object.keys(career.world.champs).filter(t => isWorld(t) && career.world.champs[t] === career.world.champs[title]) : [], ...(title ? { foe: career.world.champs[title] } : {}) });
   while (!isFightWeek(career)) spendWeek(career, 'rest');
   const foe = career.fight.foe, t = openBout(career);
@@ -86,6 +87,7 @@ test('your own fights and titles go into the books', () => {
   assert.equal(lineage(x, 'wbc')[1].id, champ);
   assert.notEqual(lineage(x, 'wbc')[1].to, null);
   // Lose it again: a defence that failed is no defence.
+  x.me.free = 0;
   sign(x, { ...x.offers.at(-1), weeks: 1, titles: ORGS.filter(t => x.world.champs[t] === ME) });
   while (!isFightWeek(x)) spendWeek(x, 'rest');
   const t = openBout(x);
@@ -132,11 +134,12 @@ test('every choice of every feature draws a face, old saves included', () => {
   for (let i = 0; i < 300; i++) assert.ok(!/undefined|NaN/.test(face(lookOf(`f${i}`, Object.keys(NATIONS)[i % 28], 17 + i % 25))));
 });
 
-test('nobody boxes twice within a month, and nobody boxes every week', () => {
-  const w = createWorld({ country: 'CZ', years: 75 }), last = {}, year = {}, { fights } = w.past;
+test('everyone has his weeks off: 4 after a fight, 11 after being stopped', () => {
+  const w = createWorld({ country: 'CZ', years: 75 }), last = {}, off = {}, year = {}, { fights } = w.past;
   for (let i = 0; i < fights.length; i += 4) for (const id of [fights[i + 1], fights[i + 2]]) {
-    if (id in last) assert.ok(fights[i] - last[id] >= 4, `${fights[i] - last[id]} weeks`);
+    if (id in last) assert.ok(fights[i] - last[id] > off[id], `${fights[i] - last[id]} weeks, ${off[id]} off`);
     last[id] = fights[i];
+    off[id] = id === fights[i + 2] && ['KO', 'Retired'].includes(unpack(fights[i + 3]).method) ? 11 : 4;
     const key = `${id} ${Math.floor(fights[i] / 52)}`;
     assert.ok((year[key] = (year[key] || 0) + 1) <= 13);
   }

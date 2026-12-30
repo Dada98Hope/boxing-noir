@@ -12,7 +12,7 @@ function career(fights) {
   turnPro(c);
   for (let i = 0; i < fights; i++) {
     c.money = 1000;
-    c.banned = 0;
+    c.me.free = 0; // no lay-offs here
     refreshOffers(c);
     assert.ok(sign(c, { ...c.offers[0], weeks: 1 }));
     while (!isFightWeek(c)) spendWeek(c, 'rest');

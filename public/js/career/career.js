@@ -103,8 +103,11 @@ function venue(c, foe, r) {
   return `${pick(nation.cities, r)}, ${pick(nation.venues[!c.pro || level < 1100 ? 0 : level < 1450 ? 1 : level < 1800 ? 2 : 3], r)}`;
 }
 
+/** Weeks until you may box again. You can sign for a later date before that. */
+export const layoffOf = c => Math.max(0, (c.me.free || 0) - c.week);
+
 /** Someone near `target` points who you haven't just fought. */
-function opponentNear(c, target, r, skip, by = c.week + 3) {
+function opponentNear(c, target, r, skip, by = c.week + Math.max(3, layoffOf(c))) {
   const recent = new Set(c.history.slice(0, 3).map(h => h.foe));
   const near = c.world.list.filter(f => f.pro === c.pro && !skip.has(f.id) && !recent.has(f.id) && rested(f, by) && (!c.pro || !Object.values(c.world.champs).includes(f.id)))
     .sort((a, b) => Math.abs(a.pts - target) - Math.abs(b.pts - target)).slice(0, 5);
@@ -136,8 +139,8 @@ export function refreshOffers(c, random = Math.random) {
   c.offers = offers;
   if (c.retired) return;
   if (!c.pro) {
-    for (const [shift, weeks] of [[-45, 1 + Math.floor(r() * 2)], [10, 2 + Math.floor(r() * 3)], [70, 3 + Math.floor(r() * 3)]]) {
-      const foe = opponentNear(c, c.me.pts + shift, r, skip, c.week + weeks);
+    for (const [shift, camp] of [[-45, 1 + Math.floor(r() * 2)], [10, 2 + Math.floor(r() * 3)], [70, 3 + Math.floor(r() * 3)]]) {
+      const weeks = Math.max(camp, layoffOf(c)), foe = opponentNear(c, c.me.pts + shift, r, skip, c.week + weeks);
       offers.push({ foe: foe.id, rounds: 3, weeks, purse: 0, venue: venue(c, foe, r), event: 'Amateur club show', titles: [] });
     }
     return;
@@ -153,8 +156,8 @@ export function refreshOffers(c, random = Math.random) {
       skip.add(foe.id);
       titles = world.length ? world : [title]; // a world champion puts up all he has
     }
-    const short = r() < 0.2, rounds = titles.length ? (titles[0] === 'nat' ? 10 : 12) : roundsFor(Math.max(c.me.pts, foe.pts - 80));
-    const weeks = Math.max((foe.free || 0) - c.week, short ? 1 + Math.floor(r() * 2) : Math.round(rounds / 2) + 1 + Math.floor(r() * 4));
+    const short = r() < 0.2 && layoffOf(c) < 3, rounds = titles.length ? (titles[0] === 'nat' ? 10 : 12) : roundsFor(Math.max(c.me.pts, foe.pts - 80));
+    const weeks = Math.max((foe.free || 0) - c.week, layoffOf(c), short ? 1 + Math.floor(r() * 2) : Math.round(rounds / 2) + 1 + Math.floor(r() * 4));
     offers.push({ foe: foe.id, rounds, weeks, short, purse: nice(purseFor(c, foe, titles) * (short ? 1.6 : 1)), venue: venue(c, foe, r), event: titles.length ? billing(c, titles, foe.id) : short ? 'Short notice' : 'Professional bout', titles });
   }
   // A shot at a belt, once you've earned a place in the queue: enough wins in a row, and the ranking to match.
@@ -163,7 +166,7 @@ export function refreshOffers(c, random = Math.random) {
     const champ = title === 'world' ? pick(kings, r) : byId(c.world, c.world.champs[title]);
     if (!ok || !champ || mine.includes(title) || skip.has(champ.id)) return false;
     const titles = title === 'world' ? [...world, ...worldBelts(c.world, champ.id)] : [title];
-    offers.unshift({ foe: champ.id, rounds: title === 'nat' ? 10 : 12, weeks: Math.max((champ.free || 0) - c.week, 7 + Math.floor(r() * 5)), purse: purseFor(c, champ, titles), venue: venue(c, champ, r), event: billing(c, titles, champ.id), titles });
+    offers.unshift({ foe: champ.id, rounds: title === 'nat' ? 10 : 12, weeks: Math.max((champ.free || 0) - c.week, layoffOf(c), 7 + Math.floor(r() * 5)), purse: purseFor(c, champ, titles), venue: venue(c, champ, r), event: billing(c, titles, champ.id), titles });
     offers.length = Math.min(offers.length, 4);
     return true;
   };
@@ -191,7 +194,7 @@ export function cupsAhead(c) {
 }
 
 export function sign(c, offer) {
-  if (c.fight || c.week < c.banned) return false;
+  if (c.fight || offer.weeks < layoffOf(c)) return false;
   c.fight = { ...offer, week: c.week + offer.weeks, signed: c.week };
   c.offers = [];
   return true;
@@ -199,7 +202,7 @@ export function sign(c, offer) {
 
 export function enterCup(c, id, random = Math.random) {
   const k = cupsAhead(c).find(x => x.id === id);
-  if (!k?.open || c.fight || c.week + k.weeks < c.banned) return false;
+  if (!k?.open || c.fight || k.weeks < layoffOf(c)) return false;
   c.cup = { id, round: 0, met: [] };
   cupBout(c, k.weeks, random);
   c.offers = [];
@@ -352,7 +355,6 @@ export function closeBout(c, random = Math.random) {
   const d = Math.round((c.pro ? 62 : 44) * (got - e) * (stopped && result === 'W' ? 1.2 : 1));
   c.me.pts = Math.max(950, c.me.pts + d);
   f.pts = Math.max(900, f.pts - Math.round(d * 0.5));
-  sendHome(f, { week: c.week, stopped: result === 'W' && stopped, title: fight.titles[0], random });
   if (result === 'W') { c.me.w++; f.l++; if (stopped) c.me.ko++; } else if (result === 'L') { c.me.l++; f.w++; if (stopped) f.ko++; } else { c.me.d++; f.d++; }
   c.money += fight.purse;
   c.earned += fight.purse;
@@ -383,6 +385,10 @@ export function closeBout(c, random = Math.random) {
       if (kept) kept.def++;
     }
   }
+
+  sendHome(f, { week: c.week, stopped: result === 'W' && stopped, champion: beltsOf(c, f.id).length > 0, random });
+  sendHome(c.me, { week: c.week, stopped: result === 'L' && stopped, champion: beltsOf(c).length > 0, random });
+  if (c.me.free > c.week + 2) out.layoff = c.me.free - c.week - 1;
 
   out.undisputed = out.won.some(isWorld) && isUndisputed(beltsOf(c), orgsIn(c.world));
   if (out.won.length) news(c.world, c.week, out.undisputed ? `${fullName(c.me)} is the undisputed world champion!` : `${fullName(c.me)} wins the ${titleWords(out.won)}!`);
