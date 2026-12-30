@@ -54,7 +54,7 @@ export function openFighter(id, back = null) {
     title: name(f), back,
     render: () => `<div class="vs">${faceBox(f, at, 'm', { guard: !f.pro })}<div><b>${f.nick ? `“${esc(f.nick)}”` : esc(f.last)}</b><span>${flag(f.country)} ${esc(f.city || NATIONS[f.country].name)} · ${f.past ? `born ${yearOf(f.born)}` : `age ${me ? age(c()) : ageOf(f, c().week)}`}</span><span>${recordOf(s || f)}${f.past ? ' · retired' : f.pro ? '' : ' · amateur'}</span></div></div>
       ${beltRow([...belts].reverse())}
-      ${met.length ? `<div class="message">You’ve met ${met.length === 1 ? 'once' : `${met.length} times`}: ${met.map(h => ({ W: 'won', L: 'lost', D: 'drew' })[h.result]).join(', ')}</div>` : ''}
+      ${met.length ? `<div class="message">You’ve met ${met.length === 1 ? 'once' : `${met.length} times`}: ${met.map(h => `<span class="${{ W: 'up', L: 'down', D: '' }[h.result]}">${{ W: 'won', L: 'lost', D: 'drew' }[h.result]}</span>`).join(', ')}</div>` : ''}
       ${s ? statFacts(s, f.am || (me && c().amateur ? fullRecord(c().amateur) : '')) : ''}
       ${reignList(reigns)}
       ${me ? '' : f.past ? (f.style ? `<div class="film stack"><div><b>${styleOf(f.style).name}</b><p>${esc(styleOf(f.style).desc)} ${temperOf(f.temper).name} by nature.</p></div></div>` : '') : filmHtml(f, c().scouted[id] || 0)}
