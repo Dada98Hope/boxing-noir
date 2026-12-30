@@ -30,8 +30,9 @@ const COUNTER = { slip: { power: 13, body: 5 }, block: { jab: 3 } };
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-/** How hard everyone hits: heavier men more. A short fight is a sprint, and in a long one corners heal more, so punches count for more in both. */
-export const forceFor = (power, rounds) => ({ light: 0.95, middle: 1, heavy: 1.06 }[power]) * (1.32 + (rounds < 8 ? (8 - rounds) * 0.03 : Math.min(4, rounds - 8) * 0.04));
+/** How hard everyone hits: heavier men more. Measured so that knockouts come as often as in the poker fight, at every length. */
+export const forceFor = (power, amateur, rounds = 8) =>
+  (amateur ? 1.22 : { light: 1.34, middle: 1.39, heavy: 1.46 }[power] + (rounds <= 4 ? 0.14 : rounds <= 6 ? 0.03 : 0));
 
 /** Under half a tank your punches lose their snap, and the ones you take hurt more. */
 export const snap = gas => 0.55 + 0.45 * Math.min(1, gas / 50);
@@ -42,8 +43,8 @@ export const punchOf = trait => (trait ? 1 + Math.max(0, 0.6 - trait.iq) * (0.1 
 
 export function createBoxing(o) {
   const t = createBout({ ...o, hands: o.hands || EXCHANGES });
-  Object.assign(t, { style: 'box', force: forceFor(t.power, t.rounds), scouted: o.scouted || 0, tell: null, last: null });
-  for (const p of t.players) Object.assign(p, { gas: FULL_GAS, punch: punchOf(p.trait), move: null, held: 0, did: {}, prev: null, felt: null, feints: 0, tells: 0, habit: [0, 0] });
+  Object.assign(t, { style: 'box', force: forceFor(t.power, t.amateur, t.rounds), scouted: o.scouted || 0, tell: null, last: null });
+  for (const p of t.players) Object.assign(p, { gas: FULL_GAS, punch: punchOf(p.trait), move: null, held: 0, did: {}, prev: null, felt: null, feints: 0, tells: 0, thrown: 0, landed: 0, habit: [0, 0] });
   return t;
 }
 
@@ -98,6 +99,8 @@ export function exchange(t, hero, random = Math.random) {
     p.move = moves[i];
     p.did[moves[i]] = (p.did[moves[i]] || 0) + 1;
     if (moves[i] === 'clinch') p.held++;
+    // Punches thrown and landed this round; one that mostly hit gloves doesn't count.
+    if (BASE[moves[i]]) { p.thrown = (p.thrown || 0) + 1; if (dealt[1 - i] && how[1 - i] !== 'partly') p.landed = (p.landed || 0) + 1; }
   });
 
   // Only one goes down at a time: whoever took the worse of it.
@@ -154,6 +157,8 @@ function mood(t, damage, down) {
 
 /** The minute between rounds: health as in the poker fight, and your breath back. */
 export function boxCorner(t, random = Math.random) {
+  t.lastRound = { downs: [...t.downs], punches: t.players.map(p => [p.landed || 0, p.thrown || 0]) };
+  for (const p of t.players) p.thrown = p.landed = 0;
   corner(t, random);
   t.breath = t.players.map(p => {
     const was = p.gas;

@@ -61,6 +61,10 @@ export const sfx = {
   /** @param {number} x how hard, 0 to 1 */
   punch: x => { tone(150 - x * 40, 0.1 + x * 0.12, 'sine', 0.14 + x * 0.16, 0, 40); noise(0.07 + x * 0.06, 900, 0.8, 0.1 + x * 0.16); if (x > 0.3) noise(0.9 + x, 620, 0.6, 0.03 + x * 0.09, 0.08); },
   count: () => tone(196, 0.16, 'square', 0.05),
+  /** The crowd reacts, more the harder it was. */
+  roar: x => { noise(0.9 + x * 1.4, 560, 0.5, 0.05 + x * 0.09, 0.1); noise(0.7 + x, 1250, 0.7, 0.02 + x * 0.04, 0.16); },
+  /** Two sticks: ten seconds to go. */
+  clapper: () => { for (const at of [0, 0.13, 0.26]) noise(0.05, 2100, 2.5, 0.16, at); },
   cheer: () => { noise(2.8, 700, 0.5, 0.15); noise(2.2, 1500, 0.8, 0.06, 0.2); },
   /** The hall: a low murmur while you're in the ring. */
   crowd(on) {

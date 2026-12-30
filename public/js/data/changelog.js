@@ -2,6 +2,18 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '1.12.1', date: '2026-12-30', title: 'Know your moves',
+    changes: [
+      'More than 1,200 lines of writing in the ring, with over 200 different hints of what he’s up to and 300 ways to tell what happened: what he’s up to, what your corner thinks, how you’re doing, the crowd, the announcer and the referee. No line comes back until the others have had their turn.',
+      'Your corner sums up the round, tells you where you stand and counts the punches that landed.',
+      'More atmosphere: a round card, a crowd that reacts to big shots, the ten-second clapper, and a pounding heart when you’re in trouble.',
+      'Your stamina now has its number next to the bar, and so does his.',
+      'Knockouts now come as often as in today’s real boxing, in both kinds of fights: about 4 in 10 fights in the lighter divisions, 5 in 10 in the middle and 6 in 10 among the heavy men. Amateur fights nearly always go to the cards.',
+      'Tap “What beats what?” during a boxing fight to see every move on one page.',
+      'Your corner calls out the answer when he shows you something, and says why a move worked. You can turn these tips off in Settings.'
+    ]
+  },
+  {
     version: '1.12.0', date: '2026-12-30', title: 'Gloves on',
     changes: [
       'A second way to fight: boxing. You both pick a move in secret, jab, power, body, block, slip or clinch, and they land at the same moment.',

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HANDS, limitFor, act, blindsFor, corner, createBout, dealStreet, legal, restFor, scoreRound, settle, startHand, totals, fightSense, health, roundNet } from '../public/js/engine/bout.js';
+import { STOPPED, careFor, HANDS, limitFor, act, blindsFor, corner, createBout, dealStreet, legal, restFor, scoreRound, settle, startHand, totals, fightSense, health, roundNet } from '../public/js/engine/bout.js';
 import { makeCard } from '../public/js/engine/cards.js';
 import { decide } from '../public/js/engine/bot.js';
 import { playBout, someone } from '../tools/balance.js';
@@ -101,7 +101,7 @@ test('the corner gives back more when badly hurt or in long fights, less for bac
   };
   const within = (lo, hi, ...o) => { for (let i = 0; i < 60; i++) { const x = rest(...o); assert.ok(x >= lo && x <= hi, `${x} not in ${lo}–${hi}`); } };
   within(26, 38, 40);
-  within(30, 42, 40, 10);
+  within(37, 49, 40, 10); // 10 to 22, 20 for being badly hurt, 7 because lighter men don't get stopped as often
   within(8, 20, 40, 4, [0, 3]);
   within(3, 3, 97); // never better than at the first bell
   const t = two();
@@ -193,4 +193,10 @@ test('smart fighters beat dull ones more often than not', () => {
     w += winner === 0 ? 1 : winner < 0 ? 0.5 : 0;
   }
   assert.ok(w / n > 0.5, `${w} of ${n}`);
+});
+
+test('knockout rates follow real boxing', () => {
+  assert.deepEqual([4, 6, 12].map(r => careFor(r, 'heavy', false)), [0, 10, 15]);
+  assert.ok(limitFor(3, true) < limitFor(12));
+  assert.ok(STOPPED.amateur < STOPPED.light && STOPPED.light < STOPPED.middle && STOPPED.middle < STOPPED.heavy);
 });

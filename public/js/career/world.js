@@ -5,6 +5,7 @@
 import { NATIONS } from '../data/nations.js';
 import { PERSONALITIES, TEMPERS } from '../data/styles.js';
 import { NICKNAMES, divisionOf } from '../data/divisions.js';
+import { STOPPED } from '../engine/bout.js';
 import { hash, iqOf, traitOf, weighted } from '../engine/people.js';
 
 export const ME = 'me';
@@ -143,7 +144,7 @@ export function makeFighter(w, { pro, week, domestic, age, random }) {
     const bouts = Math.round(6 + random() * 24);
     f.w = Math.round(bouts * clamp(0.5 + (f.pts - 1060) / 500, 0.25, 0.97));
     f.l = Math.max(0, bouts - f.w);
-    f.ko = Math.round(f.w * clamp(0.2 + bell(random) * 0.18, 0, 0.95));
+    f.ko = Math.round(f.w * clamp(STOPPED.amateur + bell(random) * 0.1, 0, 0.6));
   }
   return f;
 }
@@ -151,7 +152,7 @@ export function makeFighter(w, { pro, week, domestic, age, random }) {
 /** A new world: a division founded generations ago, lived through week by week up to today. */
 export function createWorld({ country, division = 'welter', random = Math.random, years = PAST_YEARS[0] + Math.floor(random() * (PAST_YEARS[1] - PAST_YEARS[0] + 1)) }) {
   const from = -years * YEAR;
-  const w = { seq: 0, list: [], champs: { nat: null, cont: null, world: null }, news: [], ko: { light: 0.42, middle: 0.52, heavy: 0.64 }[divisionOf(division).power], past: emptyPast(from) };
+  const w = { seq: 0, list: [], champs: { nat: null, cont: null, world: null }, news: [], ko: STOPPED[divisionOf(division).power], past: emptyPast(from) };
   for (let i = 0; i < PROS; i++) w.list.push(makeFighter(w, { pro: true, week: from, random, age: 18 + Math.floor(random() * 13), domestic: i < 14 ? country : null }));
   for (let i = 0; i < AMATEURS; i++) w.list.push(makeFighter(w, { pro: false, week: from, random, domestic: i < 14 ? country : null }));
   for (let week = from + 1; week <= 0; week++) worldWeek(w, { week, country, random });
@@ -277,7 +278,7 @@ function simFight(w, a, b, { week, random, titles = [] }) {
     return { winner: null };
   }
   const winner = r < ea ? a : b, loser = winner === a ? b : a;
-  const ko = random() < (a.pro ? w.ko || 0.5 : 0.2);
+  const ko = random() < (a.pro ? w.ko || 0.5 : STOPPED.amateur);
   winner.w++; loser.l++;
   if (ko) winner.ko++;
   sendHome(winner, { week, champion: !!title, random });

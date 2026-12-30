@@ -184,8 +184,12 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
 }
 
 /* ---- a boxing fight instead of poker ---- */
-.gas { display: none; }
-.boxing .gas { display: block; position: relative; height: 5px; margin: -1px 0 5px; border-radius: 3px; background: #0A0B0E; overflow: hidden; box-shadow: 0 0 0 1px rgb(255 255 255 / .16); }
+.gas-row { display: none; }
+.boxing .gas-row { display: flex; align-items: center; gap: 8px; margin: -2px 0 2px; }
+.gas-num { min-width: 25px; text-align: right; font-size: 14px; font-weight: 800; line-height: 1.1; color: #6FD0E8; }
+[data-tone="light"] .gas-num { color: #0B5566; }
+.gas.low + .gas-num { color: #F0A63C; } [data-tone="light"] .gas.low + .gas-num { color: #7A4300; }
+.boxing .gas { flex: 1; display: block; position: relative; height: 5px; border-radius: 3px; background: #0A0B0E; overflow: hidden; box-shadow: 0 0 0 1px rgb(255 255 255 / .16); }
 .gas::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: 3px; background: #6FD0E8; transition: width .6s ease-out; }
 .gas.low::before { background: #F0A63C; }
 .boxing .hand, .boxing .foe-cards, .boxing .pot { display: none; }
@@ -213,8 +217,34 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
 @media (orientation: landscape) and (max-height: 480px) {
   .moves { grid-template-columns: repeat(6, 1fr); }
   .dock .moves .btn { min-height: 48px; }
-  .boxing .centre { left: 150px; right: 27px; justify-content: center; }
-  .boxing .feed { position: static; max-width: 240px; white-space: normal; }
-  .move { width: 92px; height: 92px; padding: 4px; } .move svg, .move .unknown { width: 38px; height: 38px; font-size: 26px; }
+  .boxing .centre { left: 190px; right: 27px; justify-content: space-between; gap: 8px; }
+  .boxing .feed { position: static; flex: 1; min-width: 0; white-space: normal; font-size: 14.5px; line-height: 1.2; }
+  .boxing .feed small { font-size: 12px; }
+  .move { width: 78px; height: 88px; padding: 4px; } .boxing .guide-btn { padding: 0; flex: none; width: 74px; font-size: 12.5px; line-height: 1.15; } .move svg, .move .unknown { width: 38px; height: 38px; font-size: 26px; }
 }
 .move.his svg { transform: scaleX(-1); }
+.guide-btn { display: none; min-height: 44px; padding: 0 14px; font-size: 13.5px; font-weight: 600; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
+.boxing .guide-btn { display: block; }
+.guide > div { display: flex; align-items: center; gap: 13px; padding: 9px 0; }
+.guide > div + div { border-top: 1px solid var(--border); }
+.guide svg { flex: none; width: 38px; height: 38px; } .guide b { font-size: 16px; } .guide p { margin: 1px 0 0; font-size: 14px; line-height: 1.35; }
+/* On the smallest phones the colours have to say whose move it is. */
+@container (max-height: 440px) and (orientation: portrait) {
+  .boxing .centre { gap: 4px; }
+  .boxing .guide-btn { margin: -5px 0; }
+  .boxing .clash .move { height: 70px; width: 92px; padding: 4px; }
+  .boxing .feed { font-size: 15px; line-height: 1.2; }
+  .boxing .clash .move > span { display: none; }
+  .boxing .clash .move svg, .boxing .clash .move .unknown { width: 34px; height: 34px; }
+}
+
+/* ---- atmosphere ---- */
+.tell { color: var(--gold); }
+.feed .shout { font-style: italic; }
+.corner-talk small { display: block; margin-bottom: 2px; font-size: 12.5px; color: var(--text-2); }
+.announcer { margin: 0; text-align: center; text-wrap: balance; font: 400 21px/1.25 var(--font-brand); }
+.round-card { position: absolute; inset: 0; z-index: 29; width: 100%; display: grid; place-content: center; gap: 6px; padding: 0 24px; text-align: center; color: #fff; background: rgb(5 5 7 / .72); animation: fade .2s both; }
+.round-card strong { font: 400 clamp(48px, 15vw, 76px)/1.05 var(--font-brand); animation: beat .35s ease-out; }
+.round-card b { font-size: 16px; font-weight: 600; text-wrap: balance; }
+.in-trouble .canvas::before { content: ""; position: absolute; inset: 0; z-index: 9; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 90px 22px rgb(200 20 20 / .55); animation: pulse 1s ease-in-out infinite alternate; }
+@keyframes pulse { from { opacity: .35; } to { opacity: 1; } }

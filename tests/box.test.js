@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CRAFT, MOVES } from '../public/js/data/ringcraft.js';
+import { CRAFT, GUIDE, MOVES } from '../public/js/data/ringcraft.js';
 import { PERSONALITIES } from '../public/js/data/styles.js';
 import { CLINCHES, FULL_GAS, allowed, boxCorner, createBoxing, exchange, impact, riseChance, startExchange } from '../public/js/engine/box.js';
 import { feints, plan, remember } from '../public/js/engine/boxbot.js';
@@ -16,6 +16,13 @@ test('every move beats something and loses to something', () => {
   assert.ok(net('slip', 'power') > 10 && net('jab', 'slip') > 5 && net('body', 'block') > 5 && net('body', 'clinch') > 5 && net('block', 'jab') > 0 && net('jab', 'body') > 0);
   assert.equal(impact(two(), ['power', 'slip']).hurt[1], 0);
   for (const m of MOVES) assert.ok(MOVES.some(x => net(m, x) < 0), m);
+});
+
+test('what the guide says is true', () => {
+  for (const [m, { beats, loses }] of Object.entries(GUIDE)) {
+    for (const x of beats) assert.ok(net(m, x) > 0, `${m} beats ${x}`);
+    for (const x of loses) assert.ok(net(m, x) < 0, `${m} loses to ${x}`);
+  }
 });
 
 test('big punches tire you, and a tired man hits softer and is hurt more', () => {
@@ -126,5 +133,17 @@ test('a career takes a boxing fight as well as a poker one', () => {
     const film = scoutReport(f, 4, 'box');
     assert.equal(film.length, 4);
     assert.ok(film.every(x => x.stats || x.text.length > 10) && !JSON.stringify(film).includes('undefined'));
+  }
+});
+
+test('fights end early about as often as in real boxing, at every length', async () => {
+  const { playBoxing } = await import('../tools/balance-box.js');
+  const { someone: man } = await import('../tools/balance.js');
+  const { STOPPED } = await import('../public/js/engine/bout.js');
+  for (const [power, rounds] of [['light', 4], ['light', 10], ['middle', 6], ['middle', 12], ['heavy', 8], ['amateur', 3]]) {
+    const amateur = power === 'amateur', n = 700;
+    let ko = 0;
+    for (let i = 0; i < n; i++) if (playBoxing({ fighters: [man(), man()], rounds, power: amateur ? 'middle' : power, amateur }).outcome.method === 'KO') ko++;
+    assert.ok(Math.abs(ko / n - STOPPED[power]) < 0.1, `${power} ${rounds}: ${ko / n}`);
   }
 });
