@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/sheet.css">
   <link rel="stylesheet" href="css/ring.css">
+  <link rel="stylesheet" href="css/live.css">
   <link rel="stylesheet" href="css/gym.css">
 </head>
 <body>
@@ -33,6 +34,7 @@
       <button class="icon-btn" id="btn-sound" aria-label="Sound"></button>
     </header>
     <main class="arena" id="arena">
+      <canvas id="stage" hidden></canvas>
       <div class="canvas">
         <i class="post tl"></i><i class="post tr"></i><i class="post bl"></i><i class="post br"></i>
         <button class="corner foe blue" id="corner-foe" aria-label="About your opponent"><span class="face"></span><span class="who"><span class="who-top"><span class="who-name"></span><span class="health tabular"></span></span><span class="life"><i class="lag"></i><i class="now"></i><i class="extra"></i></span><span class="gas-row"><span class="gas" role="img"></span><span class="gas-num tabular" aria-hidden="true"></span></span><span class="who-foot"></span></span></button>

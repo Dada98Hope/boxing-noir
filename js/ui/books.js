@@ -1,5 +1,6 @@
 // The history of the division: the GOAT ladder, the title lineages, the record
 // book, the yearbooks, and one page for everyone who ever boxed for money.
+import { liveFilm } from './live.js';
 import { app } from '../app.js';
 import { CUPS, age, beltsOf, dateText, scoutReport, yearOf } from '../career/career.js';
 import { rankGreats } from '../career/greats.js';
@@ -35,8 +36,8 @@ const beltLine = s => {
 const stake = x => x.belts || (x.title ? [x.title] : []), stakeWord = x => andList(stake(x).map(t => TITLES[t]));
 
 export const filmHtml = (f, level) => {
-  const cards = app.cfg.fight === 'cards', got = scoutReport(f, level).slice(0, cards ? 2 : 4);
-  return `<div class="film stack">${got.map(x => `<div><b>${x.title}</b>${x.text ? `<p>${esc(x.text)}</p>` : `<div class="facts">${x.stats.map(([k, v]) => `<div><b class="tabular">${v}</b><span>${k}</span></div>`).join('')}</div>`}</div>`).join('')}${cards && level ? hisCards(c(), f) : ''}</div>
+  const cards = app.cfg.fight === 'cards', live = app.cfg.fight === 'live', got = scoutReport(f, level).slice(0, cards || live ? 2 : 4);
+  return `<div class="film stack">${got.map(x => `<div><b>${x.title}</b>${x.text ? `<p>${esc(x.text)}</p>` : `<div class="facts">${x.stats.map(([k, v]) => `<div><b class="tabular">${v}</b><span>${k}</span></div>`).join('')}</div>`}</div>`).join('')}${cards && level ? hisCards(c(), f) : ''}</div>${live ? liveFilm(f, level) : ''}
     ${level < 4 ? `<p class="hint">${level ? 'Study more film to learn the rest.' : 'You know nothing about how he boxes. Study film once the fight is signed.'}</p>` : ''}`;
 };
 

@@ -5,6 +5,7 @@ import { NATIONS } from '../data/nations.js';
 import { createBoxing, punchOf } from '../engine/box.js';
 import { windOf } from '../engine/deck.js';
 import { createCards } from '../engine/cardfight.js';
+import { createLive } from '../engine/live.js';
 import { feints, habitPull } from '../engine/boxbot.js';
 import { ANSWER, CRAFT, MOVES, MOVE_NAMES, habitText, planText } from '../data/ringcraft.js';
 import { firstCards, foeCondition, foeDeck, myDeck, sparForCards } from './camp.js';
@@ -334,14 +335,15 @@ export function redCorner(c, random = Math.random) {
   return rated.indexOf(c.me) < rated.findIndex(f => f.id === c.fight.foe) ? 0 : 1;
 }
 
-/** Ring walk: turn both camps into a bout. `style` is how you fight it: 'box' or 'cards'. */
-export function openBout(c, random = Math.random, style = 'box') {
+/** Ring walk: turn both camps into a bout. `style` is how you fight it: 'box', 'cards' or 'live', and `skill` how fast the last is. */
+export function openBout(c, random = Math.random, style = 'box', skill = 'normal') {
   const f = foeOf(c), mine = condition(c), his = foeCondition(f, c.fight.short || (c.fight.weeks <= 1 && !c.fight.cup));
   const trait = traitFor(f);
   // Better opponents have watched your fights before the first bell.
   const studied = Math.round((c.met[f.id] || 0) + (c.pro ? his.level * trait.iq * 45 : 0));
   const cards = style === 'cards';
-  c.bout = (cards ? createCards : createBoxing)({
+  c.bout = (cards ? createCards : style === 'live' ? createLive : createBoxing)({
+    level: his.level, quick: c.sharp / 100, skill,
     fighters: [
       { name: c.me.last, isHero: true, health: mine.health, corner: mine.corner, wind: mine.stamina, deck: cards && myDeck(c, f) },
       { name: f.last, deck: cards && foeDeck(c, f), ref: f.id, trait, health: his.health, corner: his.corner, wind: windOf(his.level), met: studied }
@@ -350,6 +352,13 @@ export function openBout(c, random = Math.random, style = 'box') {
   });
   c.bout.red = redCorner(c, random);
   return c.bout;
+}
+
+/** Two rounds with a sparring partner about as good as you. Nothing about it counts, and it isn't saved. */
+export function practiceBout(c, skill, random = Math.random) {
+  const foe = pick(c.world.list.filter(f => f.pro === c.pro && f.id !== c.fight?.foe).sort((a, b) => Math.abs(a.pts - c.me.pts) - Math.abs(b.pts - c.me.pts)).slice(0, 12), random), { level } = foeCondition(foe);
+  const bout = createLive({ fighters: [{ name: c.me.last, isHero: true, corner: 4 }, { name: foe.last, ref: foe.id, trait: traitFor(foe), corner: 2, wind: windOf(level) }], rounds: 2, power: divisionOf(c.division).power, amateur: !c.pro, level, quick: c.sharp / 100, skill }, random);
+  return { bout, foe };
 }
 
 /** Book the result, hand over belts and medals, and go back to the gym. Returns the summary for the result screen. */
@@ -478,7 +487,7 @@ export function upgrade(c, random = Math.random) {
 /** Whether a career still has to be brought up to date. */
 export const outdated = c => !c.world.past || 'world' in c.world.champs || pokerLeft(c) || !c.cards?.held;
 
-const STYLES = ['box', 'cards'];
+const STYLES = ['box', 'cards', 'live'];
 /** Fights were poker once. One that was under way starts again as boxing; one that was already over still counts. */
 const pokerLeft = c => !c.moves || (!!c.bout && !STYLES.includes(c.bout.style));
 function endPoker(c) {

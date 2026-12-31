@@ -939,7 +939,7 @@ export const STOOL = {
     He’s been on the floor. He knows you can hurt him now.
     You put him on his back! Same punch again when it’s there.`),
   meHurt: lines(`
-    You’re hurt. Gloves up, make him miss, and hold if you have to.
+    You’re hurt. Gloves up, make him miss, and get through it.
     That eye is closing. No wars, please.
     You can’t take many more of those. Box clever.
     I’ve got my hand on this towel. Show me something.
@@ -951,7 +951,7 @@ export const STOOL = {
     His corner’s arguing. They want to pull him out.
     He’s hanging on. Take his hands off the ledge.`),
   meTired: lines(`
-    You’re blowing hard. Block and hold until you get your breath back.
+    You’re blowing hard. Block until you get your breath back.
     Deep breaths. No big swings for a bit.
     Your tank’s nearly empty. Every big punch costs you double now.
     Let him do the work this round. You need air.`),

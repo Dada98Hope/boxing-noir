@@ -146,11 +146,15 @@ const inkOf = (n, skin) => {
     `<path d="M27 53V59M25 55H29" ${a} stroke-width="1.500"/>`, `<path d="M35 53L38 55.500L35 58L38 60M39 52.500V60" ${a}/>`][n];
 };
 
+/** The colours the live fight needs to draw the rest of him. `hair` is empty for a shaved or balding head. */
+export const coloursOf = l => ({ skin: SKIN[l.skin], dark: mix(SKIN[l.skin], '#1A0D0A', 0.3), light: mix(SKIN[l.skin], '#FFFFFF', 0.14), ink: l.ink ? mix(SKIN[l.skin], '#10202E', 0.6) : null, hair: [0, 9, 10].includes(l.hair) ? null : HAIR[l.color] });
+
 /**
  * @param {object} l look
- * @param {{side?: 'red'|'blue', guard?: boolean, health?: number}} o `guard` puts an amateur's headguard on
+ * @param {{side?: 'red'|'blue', guard?: boolean, health?: number, bare?: boolean}} o `guard` puts an amateur's
+ *   headguard on; `bare` is only the head, as a picture of its own for the live fight
  */
-export function face(l, { side = 'red', guard = false, health = 100 } = {}) {
+export function face(l, { side = 'red', guard = false, health = 100, bare = false } = {}) {
   l = { eye: 0, iris: 0, mouth: 0, ear: 0, mark: 0, ink: 0, extra: 0, ...l };
   const skin = SKIN[l.skin], dark = mix(skin, '#1A0D0A', 0.28), hair = HAIR[l.color], own = HAIR[l.color > 9 ? 1 : l.color], kit = side === 'red' ? '#C8322F' : '#2F66CC', kitDark = side === 'red' ? '#8E1F1E' : '#1E4793';
   const hurt = health <= 20 ? 4 : health <= 40 ? 3 : health <= 60 ? 2 : health <= 80 ? 1 : 0;
@@ -160,9 +164,9 @@ export function face(l, { side = 'red', guard = false, health = 100 } = {}) {
     ? `<ellipse cx="${x}" cy="31" rx="5.500" ry="4.200" fill="${mix(skin, bruise, 0.62)}"/><path d="M${x - 4} 31.500Q${x} 33 ${x + 4} 31.500" stroke="#1B0B10" stroke-width="1.400" stroke-linecap="round" fill="none"/>`
     : `<ellipse cx="${x}" cy="31" rx="${rx}" ry="${hurt >= 2 ? Math.min(ry, 1.7) : ry}" fill="#F3EEE8" ${tilt ? `transform="rotate(${x < 32 ? tilt : -tilt} ${x} 31)"` : ''}/><circle cx="${x}" cy="31" r="1.700" fill="${IRIS[l.iris]}"/>${l.iris > 1 ? `<circle cx="${x}" cy="31" r=".8" fill="#16100D"/>` : ''}${lid ? `<path d="M${x - 3.6} 30.200Q${x} ${lid} ${x + 3.6} 30.200" stroke="${dark}" stroke-width="1.300" stroke-linecap="round"/>` : ''}`);
   const [brow, thick] = BROWS[l.brow], nose = NOSES[l.nose], [ex, ey] = [[3, 4.5], [4, 5.4], [2.6, 3.8], [3.5, 4]][l.ear];
-  return `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" fill="${side === 'red' ? '#241315' : '#121A2B'}"/>${guard ? '' : hairBack(l.hair, hair)}
-    <path d="M6 64C8 53 20 50 26 48H38C44 50 56 53 58 64Z" fill="${skin}"/><path d="M26 45H38V51C36 54 28 54 26 51Z" fill="${dark}"/>
-    ${inkOf(l.ink === 4 ? 0 : l.ink, skin)}${l.extra === 4 || l.extra === 5 ? `<path d="M23.500 51C25 59 39 59 40.500 51" stroke="${l.extra === 4 ? '#F0C04A' : '#C9CDD6'}" stroke-width="1.500" stroke-dasharray="1.600 .7"/>` : ''}
+  return `<svg ${bare ? 'xmlns="http://www.w3.org/2000/svg" width="256" height="256" ' : ''}viewBox="0 0 64 64" fill="none" aria-hidden="true">${bare ? '' : `<rect width="64" height="64" fill="${side === 'red' ? '#241315' : '#121A2B'}"/>`}${guard ? '' : hairBack(l.hair, hair)}
+    ${bare ? '' : `<path d="M6 64C8 53 20 50 26 48H38C44 50 56 53 58 64Z" fill="${skin}"/><path d="M26 45H38V51C36 54 28 54 26 51Z" fill="${dark}"/>
+    ${inkOf(l.ink === 4 ? 0 : l.ink, skin)}`}${!bare && (l.extra === 4 || l.extra === 5) ? `<path d="M23.500 51C25 59 39 59 40.500 51" stroke="${l.extra === 4 ? '#F0C04A' : '#C9CDD6'}" stroke-width="1.500" stroke-dasharray="1.600 .7"/>` : ''}
     <ellipse cx="17.500" cy="31" rx="${ex}" ry="${ey}" fill="${dark}"/><ellipse cx="46.500" cy="31" rx="${ex}" ry="${ey}" fill="${dark}"/>${l.ear === 3 ? `<g fill="${skin}"><circle cx="16.500" cy="29.500" r="1.400"/><circle cx="47.500" cy="30.500" r="1.500"/></g>` : ''}
     ${!guard && (l.extra === 2 || l.extra === 3) ? `<circle cx="16.800" cy="36" r="1.300" fill="#E5B94B"/>${l.extra === 3 ? '<circle cx="47.200" cy="36" r="1.300" fill="#E5B94B"/>' : ''}` : ''}
     <path d="${JAWS[l.jaw]}" fill="${skin}"/>
@@ -177,5 +181,5 @@ export function face(l, { side = 'red', guard = false, health = 100 } = {}) {
     ${hurt >= 3 ? `<path d="M22 26C20.500 30 21 34 20.500 38" stroke="${blood}" stroke-width="1.500" stroke-linecap="round"/><path d="M33.500 38.500V41.500" stroke="${blood}" stroke-width="1.500" stroke-linecap="round"/>` : ''}
     ${hurt >= 4 ? `<path d="M36 44C37 47 36.500 49 37 51" stroke="${blood}" stroke-width="1.500" stroke-linecap="round"/>` : ''}
     ${guard ? `<path d="M15 34C12 6 52 6 49 34L48.500 42C46 41 44.500 38 44.500 34L45 25C42 21.500 22 21.500 19 25L19.500 34C19.500 38 18 41 15.500 42Z" fill="${kit}"/><path d="M26 13H38" stroke="#fff" stroke-width="2.400" stroke-linecap="round" opacity=".85"/><path d="M19 25C22 21.500 42 21.500 45 25" stroke="${kitDark}" stroke-width="1.600"/>` : ''}
-    <g fill="${kit}" stroke="${kitDark}" stroke-width="1.200"><path d="M3 66C1 55 6 49 13 50C20 50.500 22 56 21 66Z"/><path d="M61 66C63 55 58 49 51 50C44 50.500 42 56 43 66Z"/></g><path d="M7 63H19M45 63H57" stroke="#fff" stroke-width="2" opacity=".75"/></svg>`;
+    ${bare ? '' : `<g fill="${kit}" stroke="${kitDark}" stroke-width="1.200"><path d="M3 66C1 55 6 49 13 50C20 50.500 22 56 21 66Z"/><path d="M61 66C63 55 58 49 51 50C44 50.500 42 56 43 66Z"/></g><path d="M7 63H19M45 63H57" stroke="#fff" stroke-width="2" opacity=".75"/>`}</svg>`;
 }

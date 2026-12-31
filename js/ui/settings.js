@@ -2,7 +2,7 @@
 import { app } from '../app.js';
 import { ICONS } from '../data/icons.js';
 import { THEMES } from '../data/themes.js';
-import { FIGHTS, SPEEDS } from '../prefs.js';
+import { FIGHTS, SKILLS, SPEEDS } from '../prefs.js';
 import { ICON } from './dom.js';
 import { openSheet, refreshSheet } from './sheet.js';
 
@@ -31,11 +31,12 @@ export function openSettings({ back, changed = () => {} } = {}) {
         <button class="choice" data-do="theme" data-v="${t.id}" aria-pressed="${c.theme === t.id}"><div class="swatches">${t.dots.map(d => `<i style="background:${d}"></i>`).join('')}</div><b>${t.name}</b></button>`).join('')}</div></div>`).join('')}
       <div class="group"><h3>App icon</h3><button class="pick-row" data-do="icons"><span class="looks" aria-hidden="true">${iconPic(c.icon)}</span>
         <span><b>${nameOf(ICONS, c.icon)}</b><small>For your home screen</small></span>${ICON.next}</button></div>
-      <div class="group"><h3>How you fight</h3><div class="seg">${FIGHTS.map(([id, n]) => `<button data-do="fight" data-v="${id}" aria-pressed="${c.fight === id}">${n}</button>`).join('')}</div><p class="hint">Secret moves: both pick one of six at once. Cards: you build a deck and take turns attacking.</p></div>
-      <div class="group"><h3>Fight speed</h3><div class="seg tight">${SPEEDS.map(s => `<button data-do="speed" data-v="${s}" aria-pressed="${c.speed === s}">${s}×</button>`).join('')}</div></div>
+      <div class="group"><h3>How you fight</h3><div class="seg">${FIGHTS.map(([id, n]) => `<button data-do="fight" data-v="${id}" aria-pressed="${c.fight === id}">${n}</button>`).join('')}</div><p class="hint">Secret moves: both pick one of six at once. Cards: you build a deck and take turns attacking. Live: dodge and punch in real time.</p></div>
+      <div class="group"><h3>Live fights</h3><div class="seg">${SKILLS.map(([id, n]) => `<button data-do="skill" data-v="${id}" aria-pressed="${c.skill === id}">${n}</button>`).join('')}</div><p class="hint">How much time you have to react. Easy also shows you which way to move.</p></div>
+      <div class="group"><h3>Speed of the other fights</h3><div class="seg tight">${SPEEDS.map(s => `<button data-do="speed" data-v="${s}" aria-pressed="${c.speed === s}">${s}×</button>`).join('')}</div></div>
       <div>${TOGGLES.map(([k, name, sub]) => `<button class="toggle" role="switch" data-do="flip" data-v="${k}" aria-checked="${c[k]}"><span><b>${name}</b>${sub ? `<small>${sub}</small>` : ''}</span><i></i></button>`).join('')}</div>`;
     },
-    on: { fight: v => set({ fight: v }), theme: v => set({ theme: v }), speed: v => set({ speed: Number(v) }), flip: k => set({ [k]: !app.cfg[k] }), icons: () => openIcons(self, set) }
+    on: { fight: v => set({ fight: v }), skill: v => set({ skill: v }), theme: v => set({ theme: v }), speed: v => set({ speed: Number(v) }), flip: k => set({ [k]: !app.cfg[k] }), icons: () => openIcons(self, set) }
   });
 }
 

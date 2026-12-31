@@ -1,0 +1,59 @@
+/* The live fight: one canvas, two life bars over it, and room for two thumbs. */
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; }
+.live .arena { padding: 0; }
+.live .canvas { background: none; box-shadow: none; border-radius: 0; color: #F7F7F8; --text-1: #F7F7F8; --good: #7FEBA8; --bad: #FFADA8; }
+.live :is(.post, .guide-btn, .board, .who-foot) { display: none; }
+.live .canvas .face { display: none; }
+.live .corner { z-index: 5; padding: 6px 10px 7px; border-radius: 12px; background: rgb(5 6 9 / .62); }
+.live .corner.you { inset: 6px calc(50% + 4px) auto 8px; }
+.live .corner.foe { inset: 6px 8px auto calc(50% + 4px); }
+.live .life i { transition-duration: .15s; } .live .life .lag { transition: width .5s .25s ease-in; }
+.live .gas::before { transition-duration: .15s; }
+.live .gas-num { color: #6FD0E8; } .live .gas.low + .gas-num { color: #F0A63C; }
+.live .gas-row { margin: 0; }
+.live .centre { top: 84px; translate: none; pointer-events: none; }
+.live .feed { min-height: 0; }
+.call { display: inline-block; padding: 6px 14px; border-radius: 999px; background: rgb(5 6 9 / .8); color: #FFD36B; font-size: 16px; animation: pop .12s both; }
+.live .say { top: 124px; left: auto; right: 12px; max-width: 46%; border-radius: 13px 4px 13px 13px; transform-origin: 100% 0; background: #F7F7F8; color: #07080A; }
+#clock { font-size: 14px; color: var(--text-1); } #clock.late { color: var(--bad); }
+
+.live .dock { gap: 10px; padding: 10px 10px calc(var(--safe-b) + 12px); touch-action: none; }
+.pad { position: relative; flex: 1; min-width: 0; min-height: 168px; display: grid; place-content: center; gap: 2px; text-align: center; border-radius: 24px; background: var(--surface); border: 1.5px solid var(--border-strong); touch-action: none; }
+.pad b { font-size: 14px; } .pad span { font-size: 12.5px; color: var(--text-2); }
+.pad i { position: absolute; font: 400 34px/1 var(--font-main); color: var(--text-3); }
+.pad .to-l { left: 11px; top: calc(50% - 20px); } .pad .to-r { right: 11px; top: calc(50% - 20px); } .pad .to-d { bottom: 11px; left: 50%; translate: -50%; }
+.pad.held { border-color: var(--accent); background: var(--surface-2); }
+.pad[data-go="l"] .to-l, .pad[data-go="r"] .to-r, .pad[data-go="d"] .to-d { color: var(--good); scale: 1.5; }
+.punches { flex: 1.25; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; touch-action: none; }
+.punch { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 80px; border-radius: 18px; background: var(--surface-2); border: 1.5px solid var(--border-strong); font-size: 12px; font-weight: 700; letter-spacing: -.01em; line-height: 1.1; touch-action: none; }
+.punch svg { width: 28px; height: 28px; } .punch small { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.punch.hit { background: var(--accent); color: var(--accent-ink); scale: .95; }
+.punch.aim { border-style: dashed; } .punch.aim span { font-size: 15px; }
+.punch.aim[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+
+.count.rising { width: 100%; z-index: 40; touch-action: none; }
+.rise { display: block; width: min(72vw, 300px); height: 20px; margin: 20px auto 10px; border-radius: 10px; overflow: hidden; background: rgb(255 255 255 / .16); }
+.rise i { display: block; width: 0; height: 100%; border-radius: 10px; background: #7FEBA8; transition: width .09s linear; }
+.count em { font-style: normal; font-size: 18px; font-weight: 800; color: #7FEBA8; }
+.live-guide p { margin: 2px 0 0; } .live-guide > div > b { font-size: 15.5px; }
+.ways { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin-top: 6px; font-size: 14.5px; } .ways span { color: var(--text-2); }
+
+@media (max-height: 640px) and (orientation: portrait) { .pad { min-height: 138px; } .punch { min-height: 65px; } .punch svg { width: 24px; height: 24px; } }
+@media (max-width: 350px) {
+  .live .dock { gap: 7px; padding-inline: 8px; } .punches { flex: 1.6; gap: 5px; } .punch { font-size: 11.5px; border-radius: 14px; }
+  .pad b { max-width: 60px; margin: 0 auto; font-size: 13px; line-height: 1.15; } .pad span { max-width: 60px; margin: 0 auto; font-size: 12px; line-height: 1.15; } .pad i { font-size: 28px; } .pad .to-l { left: 8px; } .pad .to-r { right: 8px; } .pad .to-d { bottom: 5px; }
+}
+/* On its side the thumbs rest on both edges of the picture. */
+@media (orientation: landscape) and (max-height: 480px) {
+  #ring.live { max-width: none; }
+  .live .dock { position: absolute; inset: auto 0 0; justify-content: space-between; pointer-events: none; padding: 0 max(10px, env(safe-area-inset-right, 0px)) calc(var(--safe-b) + 10px) max(10px, env(safe-area-inset-left, 0px)); }
+  .live .dock > * { pointer-events: auto; }
+  .pad { flex: 0 0 min(27vw, 210px); min-height: 0; height: 150px; opacity: .88; }
+  .punches { flex: 0 0 min(32vw, 240px); height: 150px; opacity: .88; } .punch { min-height: 0; }
+  .live .corner.you { right: auto; width: min(27vw, 230px); } .live .corner.foe { left: auto; width: min(27vw, 230px); }
+  .live .centre { top: 8px; }
+  .live .say { top: 74px; max-width: 27vw; }
+}
+
+/* Three ways to fight need a little less room each. */
+[aria-label="How you fight"] button { font-size: 13.5px; padding-inline: 2px; white-space: nowrap; }
