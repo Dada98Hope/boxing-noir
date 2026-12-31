@@ -6,6 +6,7 @@ A boxing career from sixteen-year-old amateur to undisputed champion. In the rin
     npm test
     npm run balance   # how fights end, by weight and length
     npm run balance:cards   # the same for fights with cards
+    npm run balance:live    # live fights, with a made-up player (add ko or ways)
 
 No dependencies; needs Node only for the server and tests. The career is saved in the browser.
 
@@ -13,6 +14,7 @@ No dependencies; needs Node only for the server and tests. The career is saved i
 - `public/js/data/ringcraft.js` the moves, and how each of the sixty styles boxes; `styles.js` the heads on their shoulders
 - `public/js/data/ringtalk.js` everything said in a fight, one line of text per line; what fits when is in `public/js/ui/boxing.js`
 - `public/js/data/fightcards.js` the 210 cards of the other way to fight; `engine/cardfight.js` its rules, `cardbot.js` the opponents, `deck.js` who carries what, `career/camp.js` learning cards and scouting his, `ui/cards.js` all you see of them
+- `public/js/engine/live.js` the live fight, in small steps of time; `livebook.js` each man's signs and combinations, `data/signs.js` the punches and what dodges them, `ui/stage.js` the drawing, `ui/live.js` the controls
 - `public/js/career/` the weeks, offers, titles, and the division living its own life, starting 75 to 110 years before you
 - `public/js/career/legacy.js` the history books: records, yearbooks and the GOAT formula, all added up from a log of every professional bout
 - `public/js/data/nations.js` names, towns and halls for 28 countries

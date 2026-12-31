@@ -50,6 +50,8 @@ const ding = at => { tone(1180, 1.3, 'triangle', 0.09, at); tone(1770, 0.9, 'sin
 export const sfx = {
   /** Only air. */
   miss: () => tone(220, 0.08, 'sine', 0.04, 0, 105),
+  /** A punch on the gloves. */
+  block: () => { tone(120, 0.07, 'triangle', 0.1, 0, 70); noise(0.05, 480, 0.9, 0.12); },
   tick: () => tone(980, 0.035, 'square', 0.03),
   win: () => [523.25, 659.25, 783.99].forEach((f, i) => tone(f, 0.22, 'triangle', 0.05, i * 0.06)),
   heartbeat: n => { for (let i = 0; i < n; i++) { tone(62, 0.16, 'sine', 0.16, i, 42); tone(56, 0.2, 'sine', 0.12, i + 0.24, 38); } },

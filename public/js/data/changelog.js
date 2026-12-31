@@ -2,6 +2,17 @@
 // When releasing, add an entry here and set the same version in package.json (a test checks they match).
 export const CHANGELOG = [
   {
+    version: '2.2.0', date: '2026-12-31', title: 'In the ring yourself',
+    changes: [
+      'A third way to fight: live. You stand behind your boxer and fight in real time, with both thumbs. Choose it in the gym or in Settings; the other two are still there.',
+      'Left thumb: hold to block, swipe to slip or duck. Right thumb: jab, cross, two hooks and an uppercut, to the head or the body.',
+      'Make him miss and he’s open for a moment. That is when you hurt him. If you go down, tap to beat the count.',
+      'Every style has its own sign before its favourite combination, and every boxer has combinations of his own. Film shows you them, and he keeps them for the rematch.',
+      'The higher a man’s rating, the faster his hands, the smaller his signs and the longer his combinations. The best change their plan halfway.',
+      'Easy, Normal and Hard decide how much time you have. Practise in the gym as often as you like: sparring there doesn’t count.'
+    ]
+  },
+  {
     version: '2.1.3', date: '2026-12-30', title: 'A wider world',
     changes: [
       'Your own country no longer fills the rankings: it now has about as many professionals as you’d expect, and never fewer than five, so there is still a national title to fight for.',

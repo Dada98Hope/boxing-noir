@@ -1,12 +1,13 @@
 // Fight night on screen: ask what's next, wait for your move, and show what it did.
 import { app } from '../app.js';
 import { closeBout, foeOf, scoutReport } from '../career/career.js';
-import { TITLES, andList, fullName, titleWords } from '../career/world.js';
+import { TITLES, ageOf, andList, fullName, titleWords } from '../career/world.js';
 import { LINES } from '../data/lines.js';
 import { retire, roundNet, totals } from '../engine/bout.js';
 import { boxCorner, exchange, startExchange } from '../engine/box.js';
 import { plan, remember } from '../engine/boxbot.js';
 import { cardCorner, playTurn, startTurn } from '../engine/cardfight.js';
+import { liveCorner, rise, startLive } from '../engine/live.js';
 import { chooseCard } from '../engine/cardbot.js';
 import { cardCall, cardClash, cardGuide, cardPrompt, cardTips, handHtml, hisCards } from './cards.js';
 import { acrossHtml, boxAdvice, clash, countText, describe, dockHtml, foeFacts, guideHtml, introHtml, line, roundLine, tellHtml, upText } from './boxing.js';
@@ -15,12 +16,16 @@ import { confirm, openGym, openRules } from './gym.js';
 import { openSettings } from './settings.js';
 import { closeSheet, isSheetOpen, openSheet } from './sheet.js';
 import { sfx } from './sfx.js';
+import { lookOf } from './face.js';
+import { bindLive, controlsHtml, createRunner, getUp, liveFilm, liveGuide, liveScore, liveTips } from './live.js';
+import { createStage } from './stage.js';
 import { openStart } from './start.js';
 
 let t = null, foe = null;  // the bout, and who is in the other corner
 let run = 0;               // bumped to cancel whatever the loop is doing
 let skip = null;           // ends the current pause early
 let answer = null;         // resolves with your action
+let runner = null, practice = false; // the live fight's clockwork; whether this only is a sparring session
 let clock = 0;            // seconds left, if there's a clock on
 
 const c = () => app.career;
@@ -28,6 +33,7 @@ const sideOf = seat => (seat === (t.red ?? 0) ? 'red' : 'blue'); // your corner 
 const hero = () => t.players[0];
 const him = () => t.players[1];
 const cards = () => t.style === 'cards';
+const live = () => t.style === 'live';
 const BRAINS = [null, chooseCard];
 const ahead = net => (net > 0 ? `${net} up` : net < 0 ? `${-net} down` : 'level');
 const still = () => document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -35,6 +41,7 @@ const still = () => document.hidden || matchMedia('(prefers-reduced-motion: redu
 /* --------------------------------------------------------------- lifecycle */
 
 export function bindRing() {
+  bindLive();
   $('btn-menu').innerHTML = ICON.menu;
   $('btn-menu').onclick = openMenu;
   $('btn-score').onclick = openScore;
@@ -46,15 +53,22 @@ export function bindRing() {
   document.addEventListener('visibilitychange', () => { if (t) sfx.crowd(!document.hidden); });
 }
 
-/** @param {boolean} [entrance] coming in from the gym rather than back to a saved fight */
-export function openRing(entrance = false) {
-  t = c().bout;
-  foe = foeOf(c());
+/**
+ * @param {boolean} [entrance] coming in from the gym rather than back to a saved fight
+ * @param {{bout, foe}} [spar] a sparring session, which isn't part of your career
+ */
+export function openRing(entrance = false, spar = null) {
+  practice = !!spar;
+  t = spar ? spar.bout : c().bout;
+  foe = spar ? spar.foe : foeOf(c());
+  if (live()) t.skill = app.cfg.skill;
   clock = 0;
   for (const [id, seat] of [['corner-you', 0], ['corner-foe', 1]]) for (const x of ['red', 'blue']) $(id).classList.toggle(x, sideOf(seat) === x);
   $('arena').querySelector('.canvas').classList.toggle('swap', sideOf(0) === 'blue');
   $('ring').classList.remove('in-trouble');
   $('ring').classList.toggle('with-cards', cards());
+  $('ring').classList.toggle('live', live());
+  $('stage').hidden = !live();
   $('guide-btn').textContent = cards() ? 'How cards work' : 'What beats what?';
   feed('');
   $('start').hidden = $('gym').hidden = true;
@@ -65,6 +79,11 @@ export function openRing(entrance = false) {
   $('arena').querySelectorAll('.count, .round-card').forEach(x => x.remove()); // left over if you went out during a count
   sfx.crowd(true);
   draw();
+  if (live()) {
+    const stage = createStage($('stage'), { me: c().me, foe, sides: [sideOf(0), sideOf(1)], week: c().week, ageOf, lookOf, amateur: t.amateur, power: t.power });
+    runner = createRunner({ t, stage, onEvent: onLive, tell: tellLive });
+  }
+  if (practice) return openPractice();
   if (entrance && !t.handNum) return openTape();
   loop();
 }
@@ -72,7 +91,10 @@ export function openRing(entrance = false) {
 function leave(to = openGym) {
   run++;
   stopClock();
-  t = answer = skip = null;
+  runner?.stop();
+  t = answer = skip = runner = null;
+  clearTimeout(tellTimer);
+  $('ring').classList.remove('live');
   sfx.crowd(false);
   $('ring').classList.remove('in-trouble');
   closeSheet();
@@ -86,10 +108,10 @@ function openTape() {
   openSheet({
     title: fight.event, locked: true,
     render: () => `<div class="duel">${side(c().me, hero())}${side(foe, him())}</div>
-      ${intro}<p class="hint" style="text-align:center">${t.rounds} rounds of ${t.hands} ${cards() ? 'turns' : 'exchanges'} · ${esc(fight.venue)}</p>
+      ${intro}<p class="hint" style="text-align:center">${live() ? `${t.rounds} rounds` : `${t.rounds} rounds of ${t.hands} ${cards() ? 'turns' : 'exchanges'}`} · ${esc(fight.venue)}</p>
       ${app.cfg.chat ? `<p class="quote" style="text-align:center">${esc(quote)}</p>` : ''}
       <button class="btn primary" data-do="go">Touch gloves</button>`,
-    on: { go: () => { closeSheet(); sfx.bell(1); if (cards() && !c().cards.told) { c().cards.told = true; app.save(); openGuide(); } loop(); } }
+    on: { go: () => { closeSheet(); sfx.bell(1); if (cards() && !c().cards.told) { c().cards.told = true; app.save(); openGuide(); } if (live() && !c().toldLive) { c().toldLive = true; app.save(); openGuide(); } loop(); } }
   });
 }
 
@@ -131,17 +153,67 @@ async function loop() {
       }
       app.save();
       if (!await blows(id, r)) return;
+    } else if (t.phase === 'live') {
+      const how = await runner.round(t.clock > 35 ? 0.35 : 1);
+      if (id !== run) return;
+      app.save();
+      if (how === 'bell') {
+        sfx.bell(t.outcome ? 3 : 1);
+        tellLive(t.outcome ? 'The final bell' : 'The bell', 1100);
+        if (!await wait(1100, id)) return;
+      }
+    } else if (t.phase === 'down') {
+      if (!await liveFall(id)) return;
     } else if (t.outcome) return finish(id);
     else if (t.phase === 'corner') {
-      (cards() ? cardCorner : boxCorner)(t);
+      (cards() ? cardCorner : live() ? liveCorner : boxCorner)(t);
       t.between = true;
       app.save();
     } else {
       if (t.hand === 0 && !await roundCard(id)) return;
-      if (cards()) startTurn(t, BRAINS); else startExchange(t, [null, plan(t, 1)]);
+      if (live()) { startLive(t); sfx.bell(1); draw(); } else if (cards()) startTurn(t, BRAINS); else startExchange(t, [null, plan(t, 1)]);
       app.save();
     }
   }
+}
+
+/** Somebody is on the canvas. */
+async function liveFall(id) {
+  const { seat, up } = t.fall;
+  sfx.roar(1);
+  say(LINES[foe.temper][seat ? 'hurt' : 'hit'], 600);
+  if (!await wait(900, id)) return false;
+  let rose = up;
+  if (seat) { if (!await count(id, 1, !up)) return false; } else {
+    rose = await getUp(t, ms => wait(ms / app.pace(), id), n => countText(0, n, foe));
+    if (rose === null) return false;
+    if (!rose) { sfx.bell(3); if (!await knockout(id, 0)) return false; }
+  }
+  rise(t, rose);
+  app.save();
+  draw();
+  return id === run;
+}
+async function knockout(id, seat) {
+  const el = document.createElement('div');
+  el.className = 'count ko';
+  el.innerHTML = `<strong>Knockout</strong><b>Round ${t.round}</b>`;
+  $('arena').append(el);
+  if (seat === 1) sfx.cheer();
+  const on = await wait(2200, id);
+  el.remove();
+  return on;
+}
+
+let tellTimer;
+/** A few words in the ring that go away by themselves. */
+function tellLive(text, ms = 1300) {
+  clearTimeout(tellTimer);
+  feed(`<span class="call">${text}</span>`);
+  tellTimer = setTimeout(() => { if (t) feed(''); }, ms);
+}
+function onLive(ev) {
+  if (ev.e === 'hit' && ev.hard > (ev.seat ? 3.4 : 8)) { sfx.roar(0.35); if (Math.random() < 0.16) say(LINES[foe.temper][ev.seat ? 'hurt' : 'hit'], 200); }
 }
 
 /** The round number, large, before the first exchange. A tap skips it. */
@@ -195,7 +267,7 @@ async function count(id, seat, out) {
   }
   if (out) {
     el.classList.add('ko');
-    el.innerHTML = `<strong>Knockout</strong><b>Round ${t.outcome.round}</b>`;
+    el.innerHTML = `<strong>Knockout</strong><b>Round ${t.round}</b>`;
     sfx.bell(3);
     if (seat === 1) sfx.cheer();
   } else el.querySelector('b').textContent = upText(seat);
@@ -234,6 +306,7 @@ function stopClock() {
 /** Something changed in Settings while the fight was on. */
 function changed() {
   sfx.crowd(true);
+  if (live()) { t.skill = app.cfg.skill; runner?.refresh(); return drawChrome(); }
   if (answer && !app.cfg.shotClock) stopClock();
   else if (answer && !clock) startClock(run);
   draw();
@@ -251,10 +324,11 @@ const feed = html => setHTML($('feed'), html);
 
 function drawChrome() {
   setHTML($('btn-sound'), app.cfg.sound ? ICON.sound : ICON.mute);
+  if (live()) setHTML($('bar-info'), `<b>Round ${t.round} of ${t.rounds}</b><div class="pips"><b id="clock" class="tabular">0:${String(Math.ceil(t.clock)).padStart(2, '0')}</b></div>`);
   const done = t.phase === 'idle' || t.phase === 'corner' ? t.hand : t.hand - 1;
-  setHTML($('bar-info'), `<b>Round ${t.round} of ${t.rounds}</b><div class="pips" role="img" aria-label="${cards() ? 'Turn' : 'Exchange'} ${t.hand} of ${t.hands}">${Array.from({ length: t.hands }, (_, i) => `<i class="${i < done ? 'done' : i === done ? 'now' : ''}"></i>`).join('')}</div>`);
+  if (!live()) setHTML($('bar-info'), `<b>Round ${t.round} of ${t.rounds}</b><div class="pips" role="img" aria-label="${cards() ? 'Turn' : 'Exchange'} ${t.hand} of ${t.hands}">${Array.from({ length: t.hands }, (_, i) => `<i class="${i < done ? 'done' : i === done ? 'now' : ''}"></i>`).join('')}</div>`);
   const [a, b] = totals(t);
-  setHTML($('btn-score'), `<b class="tabular">${t.cards.length ? `${a}–${b}` : '0–0'}</b>${cards() ? 'Score' : 'Cards'}`);
+  setHTML($('btn-score'), `<b class="tabular">${t.cards.length ? `${a}–${b}` : '0–0'}</b>${cards() || live() ? 'Score' : 'Cards'}`);
 }
 
 function draw() {
@@ -263,13 +337,14 @@ function draw() {
   drawFighter($('corner-you'), hero(), c().me);
   drawFighter($('corner-foe'), him(), foe);
   $('ring').classList.toggle('in-trouble', hero().stack <= 25 && !t.outcome);
+  if (live()) { setHTML($('board'), ''); return setHTML($('dock'), controlsHtml()); }
   setHTML($('board'), cards() ? cardClash(t, foe) : clash(t, foe));
   const ready = t.phase === 'act' && !!answer;
   setHTML($('dock'), cards() ? handHtml(t, ready) : dockHtml(t, ready));
 }
 
 function drawFighter(el, p, f) {
-  const net = roundNet(t, p.id), hp = p.stack;
+  const net = Math.round(roundNet(t, p.id)), hp = Math.ceil(p.stack);
   setHTML(el.querySelector('.face'), faceOf(f, c().week, { side: sideOf(p.id), health: hp }));
   el.querySelector('.who-name').textContent = p.id ? f.last : 'You';
   const num = el.querySelector('.health');
@@ -290,7 +365,7 @@ function drawFighter(el, p, f) {
 const DOCK = { skip: () => skip?.(), move: v => choose(v) };
 
 function onKey(e) {
-  if (!t || $('ring').hidden || isSheetOpen() || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (!t || live() || $('ring').hidden || isSheetOpen() || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (/^[1-6]$/.test(e.key)) return $('dock').querySelectorAll('[data-do="move"]')[e.key - 1]?.click();
   if ((e.key === ' ' || e.key === 'Enter') && e.target.closest('button')) return;
   const b = (e.key === ' ' || e.key === 'Enter') && $('dock').querySelector('[data-do="skip"]');
@@ -351,7 +426,7 @@ const scorecard = () => {
 
 function openCorner() {
   const i = t.cards.length - 1, [x, y] = t.cards[i];
-  const talk = esc(cards() ? boxAdvice(t, cardTips(t)) : boxAdvice(t)), across = acrossHtml(t, foe);
+  const talk = esc(cards() ? boxAdvice(t, cardTips(t)) : live() ? boxAdvice(t, liveTips(t)) : boxAdvice(t)), across = acrossHtml(t, foe);
   draw();
   const col = (f, p) => `<div><div class="face ${sideOf(p.id)}">${faceOf(f, c().week, { health: p.stack, side: sideOf(p.id) })}</div><b>${p.id ? esc(foe.last) : 'You'}</b><div class="big tabular">${p.stack}</div><b class="up tabular">+${t.rest[p.id]}</b><span class="muted tabular">Stamina ${p.gas}${t.breath ? ` <span class="up">+${t.breath[p.id]}</span>` : ''}</span></div>`;
   openSheet({
@@ -374,6 +449,7 @@ function openCorner() {
 }
 
 async function finish(id) {
+  if (practice) return endPractice();
   const o = t.outcome, card = scorecard(), last = hero().stack, theirs = him().stack, points = o.method === 'Decision' || o.method === 'Draw';
   if (points && !await wait(500, id)) return;
   const f = foe, week = c().week, out = closeBout(c());
@@ -396,28 +472,48 @@ async function finish(id) {
   });
 }
 
-function openScore() {
-  openSheet({ title: 'Scorecard', render: () => `${t.cards.length ? scorecard() : '<p class="muted">Nothing on the cards until the first bell.</p>'}<p class="hint">This round so far: ${ahead(roundNet(t, 0))}. Knockdowns: you ${t.knockdowns[0]}, ${esc(foe.last)} ${t.knockdowns[1]}.</p>` });
-}
+/* ---------------------------------------------------------------- practice */
 
-function openFoe() {
-  const p = him(), known = scoutReport(foe, c().scouted[foe.id] || 0).slice(0, cards() ? 2 : 4);
-  const mood = p.tilt >= 55 ? 'Rattled' : p.confidence >= 72 ? 'Confident' : p.confidence <= 32 ? 'Doubting himself' : 'Composed';
+function openPractice() {
   openSheet({
-    title: fullName(foe),
-    render: () => `<div class="message">${mood}. Stamina ${p.gas}.</div>${cards() ? '' : foeFacts(t)}
-      <div class="film stack">${known.map(x => `<div><b>${x.title}</b>${x.text ? `<p>${esc(x.text)}</p>` : `<div class="facts">${x.stats.map(([k, v]) => `<div><b class="tabular">${v}</b><span>${k}</span></div>`).join('')}</div>`}</div>`).join('') || '<p class="hint">You didn’t study any film of him.</p>'}</div>${cards() ? hisCards(c(), foe, t) : ''}`
+    title: 'Sparring', locked: true,
+    render: () => `<p>Two rounds with ${esc(fullName(foe))}. Nothing here counts, so try things out.</p>${liveGuide()}<button class="btn primary pinned" data-do="go">Touch gloves</button>`,
+    on: { go: () => { closeSheet(); loop(); } }
+  });
+}
+function endPractice() {
+  const [a, b] = totals(t), [me] = t.players;
+  openSheet({
+    title: 'Sparring is over', locked: true,
+    render: () => `<div class="verdict">${t.outcome.method === 'KO' ? (t.outcome.winner ? 'You were stopped' : 'You stopped him') : t.outcome.method === 'Retired' ? 'You called it a day' : `${a}–${b}`}</div>
+      <div class="facts"><div><b>${me.did ? Object.values(me.did).reduce((s, x) => s + x, 0) : 0}</b><span>Punches</span></div><div><b>${me.perfect}</b><span>Perfect dodges</span></div><div><b>${t.knockdowns[1]}</b><span>Knockdowns</span></div></div>
+      <button class="btn primary pinned" data-do="home">Back to the gym</button>`,
+    on: { home: () => leave() }
   });
 }
 
-const openGuide = () => (cards() ? openSheet({ title: 'How cards work', render: () => `${cardGuide()}<button class="btn primary pinned" data-close>Got it</button>` }) : openSheet({ title: 'What beats what', render: () => `<p class="hint">You both choose at once. Guess what he’ll do and pick the move that beats it.</p>${guideHtml()}` }));
+function openScore() {
+  openSheet({ title: 'Scorecard', render: () => `${t.cards.length ? scorecard() : '<p class="muted">Nothing on the cards until the first bell.</p>'}<p class="hint">This round so far: ${ahead(Math.round(roundNet(t, 0)))}. Knockdowns: you ${t.knockdowns[0]}, ${esc(foe.last)} ${t.knockdowns[1]}.</p>${live() ? liveScore(t) : ''}` });
+}
+
+function openFoe() {
+  const p = him(), known = scoutReport(foe, c().scouted[foe.id] || 0).slice(0, cards() || live() ? 2 : 4);
+  const mood = p.tilt >= 55 ? 'Rattled' : p.confidence >= 72 ? 'Confident' : p.confidence <= 32 ? 'Doubting himself' : 'Composed';
+  openSheet({
+    title: fullName(foe),
+    render: () => `<div class="message">${mood}. Stamina ${Math.round(p.gas)}.</div>${cards() || live() ? '' : foeFacts(t)}
+      <div class="film stack">${known.map(x => `<div><b>${x.title}</b>${x.text ? `<p>${esc(x.text)}</p>` : `<div class="facts">${x.stats.map(([k, v]) => `<div><b class="tabular">${v}</b><span>${k}</span></div>`).join('')}</div>`}</div>`).join('') || '<p class="hint">You didn’t study any film of him.</p>'}</div>${cards() ? hisCards(c(), foe, t) : ''}${live() ? liveFilm(foe, practice ? 0 : t.scouted) : ''}`
+  });
+}
+
+const openGuide = () => (live() ? openSheet({ title: 'Live fights', render: () => `${liveGuide()}<button class="btn primary pinned" data-close>Got it</button>` }) : cards() ? openSheet({ title: 'How cards work', render: () => `${cardGuide()}<button class="btn primary pinned" data-close>Got it</button>` }) : openSheet({ title: 'What beats what', render: () => `<p class="hint">You both choose at once. Guess what he’ll do and pick the move that beats it.</p>${guideHtml()}` }));
 
 function openMenu() {
   openSheet({
     title: 'Fight menu',
-    render: () => `<button class="btn" data-do="settings">Settings</button><button class="btn" data-do="log">Fight log</button><button class="btn" data-do="rules">The rules</button><button class="btn" data-do="out">Back to main menu</button><p class="hint" style="text-align:center">The fight is saved. You can go on from here later.</p><button class="btn danger" data-do="towel">Throw in the towel</button>`,
+    render: () => `<button class="btn" data-do="settings">Settings</button><button class="btn" data-do="log">Fight log</button><button class="btn" data-do="rules">The rules</button>${practice ? '<button class="btn" data-do="stop">Stop sparring</button>' : '<button class="btn" data-do="out">Back to main menu</button><p class="hint" style="text-align:center">The fight is saved. You can go on from here later.</p><button class="btn danger" data-do="towel">Throw in the towel</button>'}`,
     on: {
-      settings: () => openSettings({ back: openMenu, changed }), rules: () => openRules(t.style), out: () => leave(openStart),
+      settings: () => openSettings({ back: openMenu, changed }), rules: () => openRules(t.style), out: () => { app.save(); leave(openStart); }, stop: () => leave(),
       log: () => openSheet({ title: 'Fight log', render: () => `<div class="list">${t.log.slice().reverse().map(l => `<div class="${l.startsWith('—') ? 'hand-rule' : ''}">${esc(l)}</div>`).join('')}</div>` }),
       towel: () => confirm('Throw in the towel?', 'It counts as a stoppage loss.', 'Give up', () => { retire(t); app.save(); answer = null; finish(++run); })
     }
